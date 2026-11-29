@@ -302,6 +302,21 @@ PHP], $this->nativeRoot);
     $listing = $call('tools/call', ['name' => 'kirby_list_files', 'arguments' => ['parent' => ['type' => 'page', 'id' => 'alpha'], 'limit' => 1]]);
     expect($listing['result']['structuredContent']['ok'] ?? null)->toBeTrue(json_encode($listing, JSON_THROW_ON_ERROR));
     expect(array_column($listing['result']['content'], 'type'))->toContain('resource_link');
+    mkdir($this->nativeRoot . '/content/_changes', 0700, true);
+    file_put_contents($this->nativeRoot . '/content/site.txt', 'Title: Site');
+    file_put_contents($this->nativeRoot . '/content/_changes/site.txt', "Lock: $userId");
+    foreach ([true, false] as $access) {
+        file_put_contents($rolePath, str_replace('read: true', 'access: ' . ($access ? 'true' : 'false'), $role));
+        $siteTool = $call('tools/call', ['name' => 'kirby_read_site_content', 'arguments' => new stdClass()])['result']['structuredContent'];
+        $siteResource = $call('resources/read', ['uri' => 'kirby://site/content'])['result']['contents'][0]['text'];
+        foreach ([$siteTool, json_decode($siteResource, true, flags: JSON_THROW_ON_ERROR)] as $siteRead) {
+            expect($siteRead['ok'])->toBe($access);
+            if ($access) {
+                expect($siteRead['pendingChanges'][0]['lockedByOther'])->toBeFalse()->and($siteRead['pendingChanges'][0]['changedFields'])->toBe([]);
+            }
+        }
+    }
+    file_put_contents($rolePath, $role);
     foreach (['kirby_find_pages', 'kirby_find_files'] as $name) {
         foreach ([[], ['parent' => null], ['parent' => ['type' => 'site']], ['parent' => ['type' => 'page', 'id' => 'alpha']]] as $arguments) {
             $found = $call('tools/call', ['name' => $name, 'arguments' => (object) $arguments]);

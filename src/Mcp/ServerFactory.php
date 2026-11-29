@@ -85,8 +85,9 @@ final class ServerFactory
         $container->set(Tools\NativeContentTools::class, new Tools\NativeContentTools($nativeContext, $notificationBus));
         $container->set(Tools\ContentSearchTools::class, new Tools\ContentSearchTools($nativeContext));
         $container->set(Resources\NativeContentResources::class, new Resources\NativeContentResources($nativeContext));
+        $container->set(Resources\SiteResources::class, new Resources\SiteResources($nativeContext));
         $container->set(RuntimeTools::class, new RuntimeTools(
-            context: new ProjectContext(oauthUserId: $oauthUserId),
+            context: $nativeContext,
             notificationBus: $notificationBus,
         ));
 

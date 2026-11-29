@@ -27,6 +27,7 @@ if (PHP_SAPI === 'cli-server' && getenv('KIRBY_MCP_FIXTURE_HTTP_ROUTE') === '1')
 }
 
 return [
+  'updates.kirby' => false, // Keep project initialization offline in the shared fixture.
   'debug' => true,
   'yaml.handler' => 'symfony', // already makes use of the more modern Symfony YAML parser: https://getkirby.com/docs/reference/system/options/yaml (will become the default in a future Kirby version)
   'vendorname.pluginname.someoption' => 5,

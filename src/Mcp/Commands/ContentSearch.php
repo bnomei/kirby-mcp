@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Bnomei\KirbyMcp\Mcp\Commands;
 
+use Bnomei\KirbyMcp\Mcp\Support\EditorialReview;
 use Bnomei\KirbyMcp\Mcp\Support\PageResolver;
 use Kirby\Cms\App;
 use Kirby\Cms\File;
@@ -22,7 +23,7 @@ final class ContentSearch
             throw new \InvalidArgumentException('Unknown content search operation.');
         }
         $files = $operation === 'find_files';
-        $allowed = ['operation', 'parent', 'recursive', 'template', 'language', 'query', 'limit', 'cursor', $files ? 'type' : 'status'];
+        $allowed = ['operation', 'parent', 'recursive', 'template', 'language', 'query', 'limit', 'cursor', 'hasTranslation', 'hasUnsavedChanges', $files ? 'type' : 'status'];
         if ($files) {
             $allowed[] = 'missingField';
         }
@@ -38,16 +39,21 @@ final class ContentSearch
                 throw new \InvalidArgumentException($key . ' must be a string.');
             }
         }
-        if (isset($input['recursive']) && !is_bool($input['recursive'])) {
-            throw new \InvalidArgumentException('recursive must be boolean.');
+        foreach (['recursive', 'hasTranslation', 'hasUnsavedChanges'] as $key) {
+            if (isset($input[$key]) && !is_bool($input[$key])) {
+                throw new \InvalidArgumentException($key . ' must be boolean.');
+            }
         }
         $status = $input['status'] ?? 'all';
         if (!in_array($status, ['all', 'draft', 'listed', 'unlisted', 'published'], true)) {
             throw new \InvalidArgumentException('Invalid page status.');
         }
         $language = $input['language'] ?? $kirby->defaultLanguage()?->code();
-        if ($language !== null && (!$kirby->multilang() || $kirby->language($language) === null)) {
+        if ($language !== null && (!$kirby->multilang() || !in_array($language, $kirby->languages()->codes(), true))) {
             throw new \InvalidArgumentException('Unknown search language.');
+        }
+        if (isset($input['hasTranslation']) && !$kirby->multilang()) {
+            throw new \InvalidArgumentException('hasTranslation requires a multilingual site.');
         }
         $parent = $kirby->site();
         if (isset($input['parent'])) {
@@ -64,7 +70,8 @@ final class ContentSearch
                 throw new \InvalidArgumentException('Parent page not found.');
             }
         }
-        $parent->guards()->ensureAvailable('read');
+        // Kirby defines site.access, but only pages and files have a built-in read rule.
+        $parent->guards()->ensureAvailable('read', default: $parent instanceof Site);
         $parent->guards()->ensureAvailable('access');
         $recursive = !isset($input['parent']) || ($input['recursive'] ?? false);
         $query = trim($input['query'] ?? '');
@@ -72,8 +79,10 @@ final class ContentSearch
         if ($missing !== null && !preg_match('/^[a-z][a-z0-9_]*$/', $missing)) {
             throw new \InvalidArgumentException('missingField must name a blueprint metadata field.');
         }
-        $binding = hash('sha256', json_encode([$operation, isset($input['parent']) ? NativeContent::identity($parent) : null,
-            $recursive, $status, $input['template'] ?? null, $input['type'] ?? null, $language, $query, $missing], JSON_THROW_ON_ERROR));
+        $filters = [$operation, isset($input['parent']) ? NativeContent::identity($parent) : null,
+            $recursive, $status, $input['template'] ?? null, $input['type'] ?? null, $language, $query, $missing,
+            $input['hasTranslation'] ?? null, $input['hasUnsavedChanges'] ?? null, $input['language'] ?? null];
+        $binding = hash('sha256', json_encode($filters, JSON_THROW_ON_ERROR));
         $offset = 0;
         if (isset($input['cursor'])) {
             $cursor = json_decode(base64_decode($input['cursor'], true) ?: '', true);
@@ -117,13 +126,24 @@ final class ContentSearch
                 if (isset($input['template']) && $template !== $input['template']) {
                     return false;
                 }
+                if (isset($input['hasTranslation']) && $model->translation($language)->exists() !== $input['hasTranslation']) {
+                    return false;
+                }
+                if (isset($input['hasUnsavedChanges']) && $model->version('changes')->exists($input['language'] ?? '*') !== $input['hasUnsavedChanges']) {
+                    return false;
+                }
                 if ($model instanceof Page) {
                     return $status === 'all' || ($status === 'published' ? !$model->isDraft() : $model->status() === $status);
                 }
                 if (isset($input['type']) && $model->type() !== $input['type']) {
                     return false;
                 }
-                return $missing === null || (array_key_exists($missing, $model->blueprint()->fields()) && $model->content($language)->get($missing)->isEmpty());
+                if ($missing === null || !array_key_exists($missing, $model->blueprint()->fields())) {
+                    return $missing === null;
+                }
+                $lang = $language ?? 'default';
+                $version = $model->version(EditorialReview::pendingFields($model, $lang) === [] ? 'latest' : 'changes');
+                return $version->content($lang)->get($missing)->isEmpty();
             })->sortBy('id', 'asc', SORT_STRING);
             if ($query !== '') {
                 $models = $models->search($query);
@@ -131,7 +151,11 @@ final class ContentSearch
             $total = $models->count();
             $items = [];
             foreach ($models->slice($offset, $limit) as $model) {
-                $items[] = NativeContent::summary($model);
+                $row = NativeContent::summary($model);
+                if (($input['hasUnsavedChanges'] ?? false) === true) {
+                    $row['pendingChanges'] = EditorialReview::pending($model, $input['language'] ?? null);
+                }
+                $items[] = $row;
             }
             $next = $offset + count($items);
             return ['ok' => true, 'parent' => isset($input['parent']) ? NativeContent::identity($parent) : null,

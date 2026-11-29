@@ -475,7 +475,7 @@ final class NativeContent extends RuntimeCommand
         return ['ok' => true, 'needsConfirm' => false, 'before' => $before, 'page' => $after, 'updatedUris' => array_values(array_unique([...$uris, $after['contentUri'], 'kirby://page/content/' . rawurlencode($page->id())]))];
     }
 
-    private static function storedUuid(File|Page $model): ?string
+    public static function storedUuid(File|Page $model): ?string
     {
         // Casting a lazy Kirby UUID without an ID generates and persists one.
         $id = $model->content('default')->get('uuid')->value();

@@ -38,9 +38,11 @@ Validate behavior that depends on Kirby runtime, CLI execution, or the fixture s
 
 - Keep `tests/cms/` stable; avoid editing it unless the test explicitly requires it.
 - Avoid network calls; tests should pass offline.
+- Test core security signals with synthetic Kirby update data; keep the shared CMS fixture opted out of feed requests.
 - Global `beforeEach` clears Kirby MCP static caches; don’t rely on cached state across tests.
 - Integration teardown commits the active Kirby session because tests share a PHP process. Commit any other App's session before replacing it; otherwise a later App can deadlock on the same cookie session's write lock.
 - Native content tests use isolated projects and actual runtime subprocesses. Check byte fidelity, real MCP image contents, pagination links and UUID-disabled paths; verify upload context/capacity/accept rules, preserved sources, single-use bearer uploads and permission revocation at redemption, plus preview/confirmed moves and cycles. Reject filesystem/traversal inputs and symlink aliases; exercise both UUID/path IDs with native file and parent read/access denial.
 - Cover case-insensitive reserved upload metadata before preview/tickets and template capacity after a fresh runtime reload. Assert READ-only HTTP denial for IDs containing `update-schema`, with authorized-read controls. Thumbnail fallback must error without saving original metadata or returning image content.
 - CLI help regressions must prove out-of-root marker PHP is not loaded, with canonical command controls. OAuth coverage must include omitted scopes after policy narrowing, replay revocation of descendants but not unrelated grants, competing refresh workers, rejection of legacy refresh tokens, and cleartext OAuth MCP requests with explicit HTTPS metadata.
 - Lifecycle/search coverage uses isolated projects: verify nonwriting previews, actual confirmed draft/slug/status/deletion, recursive refusal and descendant/file permission denial, plus search subprocesses, language-specific matching, scope/recursion and filter-bound pagination.
+- Multilingual coverage distinguishes saved translation presence from fallback text and per-language pending edits from draft status. Check template translations as well as content and URLs when exercising a localized render.

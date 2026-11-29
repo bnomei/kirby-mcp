@@ -27,6 +27,7 @@ it('initializes and returns guidance for a composer-based Kirby project', functi
     expect($output)->toContain('## Environment');
     expect($output)->toContain('## Composer Audit');
     expect($output)->toContain('## Project Info');
+    expect($output)->toContain('"coreSecurity"')->not->toContain('## Attention:');
     expect(SessionState::initCalled($session))->toBeTrue();
 });
 
@@ -73,5 +74,6 @@ it('initializes global reference mode without a Kirby project', function (): voi
     expect($output)->toContain('"project": false');
     expect($output)->toContain('"runtime": false');
     expect($output)->toContain('"writes": false');
+    expect($output)->not->toContain('coreSecurity');
     expect(SessionState::initCalled($session))->toBeTrue();
 });

@@ -27,6 +27,9 @@ it('installs runtime commands and renders the home page', function (): void {
         $html = $render['html'] ?? null;
         expect($html)->toBeString();
         expect($html)->toContain('<html');
+        expect($render['language'])->toBeNull();
+        expect($elements->renderPage(language: 'de')['ok'])->toBeFalse();
+        expect($elements->readSiteContent(language: 'default')['ok'])->toBeFalse();
     } finally {
         $installed = $install['installed'];
         foreach ($installed as $relativePath) {
@@ -61,5 +64,61 @@ it('installs runtime commands and renders the home page', function (): void {
                 rmdir($dir);
             }
         }
+    }
+});
+
+it('renders translated fields, labels and URLs for the selected site language', function (): void {
+    $root = sys_get_temp_dir() . '/kirby-render-' . bin2hex(random_bytes(6));
+    foreach (['content/home', 'content/about', 'content/_changes', 'site/config', 'site/templates', 'site/languages'] as $path) {
+        mkdir($root . '/' . $path, 0700, true);
+    }
+    symlink(dirname(__DIR__, 2) . '/vendor', $root . '/vendor');
+    try {
+        file_put_contents($root . '/index.php', '<?php require __DIR__ . "/vendor/autoload.php"; echo (new Kirby(["roots" => ["index" => __DIR__]]))->render();');
+        file_put_contents($root . '/composer.json', '{"require":{"getkirby/cms":"^6.0"}}');
+        file_put_contents($root . '/site/config/config.php', '<?php return ["languages" => true, "url" => "https://example.test/blog", "panel" => ["slug" => "edit"]];');
+        foreach (['en' => 'More', 'de' => 'Mehr'] as $code => $label) {
+            file_put_contents($root . '/site/languages/' . $code . '.php', '<?php return ' . var_export([
+                'code' => $code, 'default' => $code === 'en', 'name' => $code, 'url' => '/' . $code, 'translations' => ['read.more' => $label],
+            ], true) . ';');
+        }
+        file_put_contents($root . '/content/site.en.txt', 'Title: My site');
+        file_put_contents($root . '/content/site.de.txt', 'Title: Meine Seite');
+        file_put_contents($root . '/content/_changes/site.de.txt', 'Title: Pending site title');
+        file_put_contents($root . '/content/home/default.en.txt', 'Title: Home');
+        file_put_contents($root . '/content/about/default.en.txt', 'Title: About us');
+        file_put_contents($root . '/content/about/default.de.txt', "Title: Über uns\n\n----\n\nSlug: ueber-uns");
+        file_put_contents($root . '/site/templates/default.php', '<?= $page->title() ?>|<?= t("read.more") ?>|<?= $kirby->languageCode() ?>');
+        (new \Bnomei\KirbyMcp\Install\RuntimeCommandsInstaller())->install($root, commandsRootOverride: $root . '/site/commands', pluginsRootOverride: $root . '/site/plugins');
+        putenv(KirbyCliRunner::ENV_KIRBY_BIN . '=' . realpath(dirname(__DIR__, 2) . '/vendor/bin/kirby'));
+        putenv('KIRBY_MCP_PROJECT_ROOT=' . $root);
+        $tools = new RuntimeTools();
+        $de = $tools->renderPage('about', language: 'de');
+        expect($de['ok'])->toBeTrue(json_encode($de, JSON_THROW_ON_ERROR));
+        expect($de['html'])->toBe('Über uns|Mehr|de')->and($de['language'])->toBe('de');
+        expect($de['page']['url'])->toEndWith('/de/ueber-uns');
+        expect($de['page']['panelPreviewUrl'])->toBe('https://example.test/blog/edit/pages/about/preview/latest?language=de');
+        expect($de['page']['uuid'])->toBeNull()->and(file_get_contents($root . '/content/about/default.en.txt'))->toBe('Title: About us');
+        expect($tools->renderPage('about')['html'])->toBe('About us|More|en');
+        expect($tools->renderPage('about', language: 'fr')['ok'])->toBeFalse();
+
+        $site = $tools->readSiteContent(language: 'de');
+        expect($site['languageCodes'])->toEqualCanonicalizing(['en', 'de'])->and($site['defaultLanguage'])->toBe('en');
+        expect($site['site']['title'])->toBe('Meine Seite')->and($site['hasUnsavedChanges'])->toBeTrue();
+        expect($site['pendingChanges'][0]['panelUrl'])->toBe('https://example.test/blog/edit/site/preview/compare?language=de');
+        expect($site['hasTranslation'])->toBeTrue()->and($tools->readSiteContent()['pendingChanges'])->toBe($site['pendingChanges']);
+        expect($tools->readSiteContent(language: 'en')['hasUnsavedChanges'])->toBeFalse();
+        mkdir($root . '/site/blueprints/pages', 0700, true);
+        file_put_contents($root . '/site/blueprints/pages/default.yml', "title: Default\noptions:\n  preview: false\n");
+        $disabled = $tools->renderPage('about', language: 'de');
+        expect($disabled['html'])->toBe('Über uns|Mehr|de')->and($disabled['page']['panelPreviewUrl'])->toBeNull();
+        expect($tools->readSiteContent(language: 'de')['pendingChanges'][0]['panelUrl'])->toBe('https://example.test/blog/edit/site?language=de');
+        unlink($root . '/site/blueprints/pages/default.yml');
+        file_put_contents($root . '/site/config/config.php', '<?php return ["languages" => true];');
+        expect($tools->renderPage('about', language: 'de')['page']['panelPreviewUrl'])->toBeNull();
+    } finally {
+        unlink($root . '/vendor');
+        \Kirby\Filesystem\Dir::remove($root);
+        putenv('KIRBY_MCP_PROJECT_ROOT=' . cmsPath());
     }
 });

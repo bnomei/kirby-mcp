@@ -119,6 +119,10 @@ Try one of these prompts in your connected agent:
 Use Kirby MCP to give me a tour of this project's blueprints, templates, and plugins.
 ```
 
+Ask “What needs my attention?” with the bundled `surveying-kirby-content` skill. It finds pending edits and locks, unpublished drafts, missing translations and images that need an alt-text review. Ask “in German” to narrow the queue. Nothing is published. The [editorial survey guide](kb/scenarios/85-editorial-attention.md) has the same queries for clients without skills. To check a saved page, use `kirby_render_page` with `language: "de"`.
+
+Project initialization also flags **Kirby core security fixes**, using the Panel's cached update feed and respecting `updates.kirby: false`. It suggests the fixed version without installing it or checking plugins.
+
 ```text
 Use Kirby MCP to plan a contact form using this project's conventions.
 ```

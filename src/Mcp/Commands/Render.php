@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Bnomei\KirbyMcp\Mcp\Commands;
 
+use Bnomei\KirbyMcp\Mcp\Support\EditorialReview;
 use Bnomei\KirbyMcp\Mcp\Support\PageResolver;
 use Bnomei\KirbyMcp\Mcp\Support\RuntimeCommand;
 use Kirby\CLI\CLI;
@@ -25,6 +26,10 @@ final class Render extends RuntimeCommand
             'args' => [
                 'id' => [
                     'description' => 'Page id (e.g. blog/post). If omitted, renders the home page.',
+                ],
+                'language' => [
+                    'longPrefix' => 'language',
+                    'description' => 'Configured content language code. Defaults to the current site language.',
                 ],
                 'type' => [
                     'prefix' => 't',
@@ -74,6 +79,20 @@ final class Render extends RuntimeCommand
                 throw new \RuntimeException('Page not found');
             }
 
+            $requested = $cli->arg('language');
+            $language = $kirby->languageCode();
+            if (is_string($requested) && $requested !== '') {
+                if (!$kirby->multilang() || !in_array($requested, $kirby->languages()->codes(), true)) {
+                    throw new \InvalidArgumentException('Unknown render language: ' . $requested);
+                }
+                $language = $requested;
+            }
+            $kirby->site()->visit($page, $language);
+            $panelPreviewUrl = $kirby->impersonate(
+                self::mutationUser($kirby),
+                static fn () => EditorialReview::panelUrl($page, $language, 'latest'),
+            );
+
             $data = $noCache ? ['__kirby_mcp' => true] : [];
             $html = $page->render(data: $data, contentType: $type);
 
@@ -87,10 +106,12 @@ final class Render extends RuntimeCommand
                 'ok' => true,
                 'page' => [
                     'id' => $page->id(),
-                    'uuid' => (string)$page->uuid(),
+                    'uuid' => NativeContent::storedUuid($page),
                     'template' => $page->template()->name(),
                     'url' => $page->url(),
+                    'panelPreviewUrl' => $panelPreviewUrl,
                 ],
+                'language' => $language,
                 'contentType' => $type,
                 'truncated' => $truncated,
                 'html' => $html,

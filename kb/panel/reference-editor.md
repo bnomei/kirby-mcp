@@ -4,6 +4,8 @@
 
 Open the page's preview view to edit its form beside the rendered changed version. As you type, the Panel stores changes on the server and reloads the preview; this is not the same as publishing them. Choose Live editor, Compare versions, Latest version or Changed version. Compare mode can synchronize scrolling.
 
+To find which site, pages or files need review before opening the Panel, use `kirby://kb/scenarios/85-editorial-attention`.
+
 Navigation within the preview follows the linked page in the form. External links and Panel links open a new tab. Pin the preview to navigate it independently of the form. The open button moves the preview to a second tab/window; closing it returns the preview to the main window.
 
 Configure viewport choices in `site/config/config.php`:

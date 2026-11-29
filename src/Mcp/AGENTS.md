@@ -53,6 +53,7 @@ Maintain a stable and secure MCP surface: tools, resources, and completions for 
   Modern `2026-07-28` calls remain stateless.
 - In `global-reference` mode, `kirby_init` must not require or discover a Kirby project. It should describe the
   reference-only scope and explicitly direct project work to a separate project-local MCP server.
+- Project init surfaces native core security fixes only. Unavailable and disabled checks must not block init or imply a clean result.
 - Init gating is session-scoped via `SessionInterface`; use `RequestContext` to access per-session state from tools when needed.
 - Dump trace convenience is handshake-session scoped. Stateless calls must correlate explicitly with `traceId` or `path`; do not persist modern dump state.
 - Provide tool output schemas via `#[McpTool(outputSchema: ...)]` (SDK v0.3+); keep `structuredContent` + JSON text in sync.
@@ -102,3 +103,4 @@ Maintain a stable and secure MCP surface: tools, resources, and completions for 
 - Native lifecycle tools create drafts, delete pages/files, and change slug/status under native guards with explicit confirmation. Preflight every descendant and attachment before recursive deletion; never repair references implicitly. Summaries must read stored UUIDs without lazily writing them during previews.
 - Creation deliberately exposes native model-level permission, not Panel page-list field creation/template/capacity restrictions; keep that boundary explicit in tool/docs. Slug collision checks must include translated siblings/drafts and languages inheriting a changed canonical slug.
 - ContentSearch runs inside the native impersonation boundary. Use fixed AND filters and native plain-text search, never query evaluation. Omitted parent searches the whole site including drafts; explicit parents are direct unless recursive. Bind pagination to filters/language and gate results by read/access/list permissions. missingField requires a blueprint-defined empty effective metadata value.
+- Editorial surveys distinguish saved translation presence, pending versions, model-wide locks and draft status. Omit language to search changes across languages; missing metadata uses the selected language's pending version before saved content. Only expose review details for permitted models. Render in the native page visit context so template strings, fields and URLs agree; return absolute Panel links, never preview tokens.

@@ -83,7 +83,7 @@ it('reports runtime commands as in sync after installation', function (): void {
         expect($status['inSync'])->toBeTrue();
         expect($status['missingFiles'])->toBe([]);
         expect($status['expectedFiles'])->toContain('mcp/render.php');
-        expect($status['installedFiles'])->toContain('mcp/render.php');
+        expect($status['installedFiles'])->toContain('mcp/render.php', 'mcp/core-security.php');
         expect($status['plugin']['root'])->toBe($install['plugin']['root'])
             ->and($status['plugin']['installed'])->toBeTrue();
 

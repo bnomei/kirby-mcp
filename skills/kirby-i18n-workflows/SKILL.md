@@ -52,4 +52,4 @@ return [
 3. Search the KB with `kirby:kirby_search` (examples: "translate field options", "find translation keys", "import export translations", "language variables placeholders").
 4. Update language files (`site/languages/*.php`) or config maps for option labels.
 5. Ensure templates render translated labels (not stored keys) and use fallbacks.
-6. Verify by rendering representative pages in each language (`kirby:kirby_render_page`).
+6. Verify representative pages with `kirby_render_page` and an explicit `language` code from `kirby_read_site_content`. To survey missing content translations or pending edits rather than template keys, use `surveying-kirby-content`.

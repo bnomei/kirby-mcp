@@ -24,6 +24,8 @@ final class RuntimeCommands
     public const CONTROLLERS = 'mcp:controllers';
     public const CONTROLLERS_FILE = 'mcp/controllers.php';
 
+    public const CORE_SECURITY = 'mcp:core-security';
+
     public const EVAL = 'mcp:eval';
     public const EVAL_FILE = 'mcp/eval.php';
 

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Bnomei\KirbyMcp\Mcp\Commands;
 
+use Bnomei\KirbyMcp\Mcp\Support\EditorialReview;
 use Bnomei\KirbyMcp\Mcp\Support\RuntimeCommand;
 use Bnomei\KirbyMcp\Mcp\Support\FieldSchemaHelper;
 use Kirby\CLI\CLI;
@@ -54,6 +55,14 @@ final class SiteContent extends RuntimeCommand
         try {
             $site = $kirby->site();
             $lang = is_string($language) && $language !== '' ? $language : null;
+            if ($lang !== null && (!$kirby->multilang() || !in_array($lang, $kirby->languages()->codes(), true))) {
+                throw new \InvalidArgumentException('Unknown site language: ' . $lang);
+            }
+            $pending = $kirby->impersonate(self::mutationUser($kirby), static function () use ($site, $lang): array {
+                $site->guards()->ensureAvailable('read', default: true);
+                $site->guards()->ensureAvailable('access');
+                return EditorialReview::pending($site, $lang);
+            });
             $content = $site->content($lang)->toArray();
             $fieldSchemas = FieldSchemaHelper::fromFieldDefinitions($site->blueprint()->fields(), true);
 
@@ -136,10 +145,15 @@ final class SiteContent extends RuntimeCommand
             $payload = [
                 'ok' => true,
                 'site' => [
-                    'title' => $site->title()->value(),
+                    'title' => $site->content($lang)->get('title')->value(),
                     'url' => $site->url($lang),
                 ],
-                'language' => $lang,
+                'language' => $kirby->languageCode($lang),
+                'languageCodes' => $kirby->multilang() ? $kirby->languages()->codes() : [],
+                'defaultLanguage' => $kirby->defaultLanguage()?->code(),
+                'hasTranslation' => $kirby->multilang() ? $site->translation($lang)->exists() : null,
+                'hasUnsavedChanges' => $pending !== [],
+                'pendingChanges' => $pending,
                 'keys' => array_keys($content),
                 'truncatedKeys' => $truncatedKeys,
                 'content' => $content,

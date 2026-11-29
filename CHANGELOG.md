@@ -8,6 +8,8 @@ The format is based on Keep a Changelog and this project adheres to Semantic Ver
 ## [6.6.0] - 2026-11-29
 
 - Refresh the bundled knowledge base from the Kirby 6 changelog, covering list and picker blueprints, Panel requests, authentication, content storage, and HTTP content negotiation. Keep Kirby 5 compatibility notes in the migration guides.
+- Add a read-only editorial survey for pending edits and locks, missing translations, images without alt text, and unpublished drafts. Render saved pages and open Panel previews in the requested language.
+- Flag known Kirby core security fixes at project initialization using the Panel’s cached update feed. No plugin scan or automatic update runs. Refresh installed runtime commands with `vendor/bin/kirby-mcp update` after upgrading.
 
 ## [6.5.0] - 2026-11-25
 
