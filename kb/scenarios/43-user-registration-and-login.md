@@ -36,7 +36,9 @@ Implement frontend user registration and login using Kirby’s user system.
    - for login codes, start the configured `code` auth method; do not bypass its checks by creating a challenge manually
 5. Add logout route/button if needed.
 
-Kirby 5 legacy `login2fa()` is deprecated and string status checks must become `state()`/`is(State::Pending)`. Password-only `login()` cannot complete a second factor. Users can opt into 2FA even when the site does not require it. Test pending, invalid, expired and successful challenges; never treat a pending status as a logged-in user. See https://getkirby.com/releases/6/migration/site-developers#users-permissions-and-login.
+Use the account email for password, code and password-reset flows and as the API Basic Auth username. User IDs and UUIDs are for model lookup, not for these flows. Use `$kirby->users()->findByEmail()` for email-only lookup.
+
+Users can opt into 2FA even when the site does not require it. Test pending, invalid, expired and successful challenges; a pending status is not a logged-in user.
 
 ## Password policy, passkeys and recovery
 

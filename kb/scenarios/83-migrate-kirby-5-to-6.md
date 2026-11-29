@@ -13,6 +13,7 @@ Preserve content and published URLs. Renaming a blueprint field's **type** is no
 3. The 6.0.0 Composer manifest accepts PHP 8.3, 8.4, 8.5 and 8.6. Verify required extensions: `ctype`, `curl`, `dom`, `filter`, `hash`, `iconv`, `json`, `libxml`, `mbstring`, `openssl`, `SimpleXML`. Audit YAML before editors use the upgraded copy (see below). For the stable 6.x line, run `composer require getkirby/cms:"^6.0" --with-all-dependencies`; check the resolved CMS version and review the lockfile diff.
 4. Inspect `kirby://info`, `kirby://roots`, plugin inventory and runtime status. Do not infer the CMS version from the MCP version.
 5. Enable debug only on the test copy; exercise templates, routes, Panel views, content saves, uploads and login with representative roles and languages.
+6. Do not sync content saved on the Kirby 6 test copy back to a live Kirby 5 site. Serialized YAML can differ; rolling back dependencies does not roll back content writes.
 
 ## Convert blueprint types by their meaning
 
@@ -31,6 +32,8 @@ Existing built-in sections remain supported through automatic conversion when Ki
 
 When rewriting, replace section layout entries with fields, unwrap `fields` sections and replace section `headline` with `label`. Remove the obsolete `rawvalues` workaround. All names now share a case-insensitive namespace: a section called `Gallery` and a stored field called `gallery` collide. Rename the display entry first to avoid an unnecessary stored-content migration.
 
+Use `blueprints` on `pagelist`, `blueprint` on `filelist` and `uploads.blueprint` on `filepicker`. Saving a model or changing its template no longer clears existing content keys that match non-value fields. If you relied on that cleanup, remove only the reviewed keys explicitly.
+
 Presets (`preset: page`, `preset: pages`, `preset: files`) are removed and silently ignored. Write the fields explicitly. Root-level field definitions can be referenced from tabs and columns:
 
 ```yaml
@@ -41,7 +44,7 @@ fields:
   articles:
     type: pagelist
     label: Articles
-    template: article
+    blueprints: article
   cover:
     type: filepicker
     max: 1
@@ -99,14 +102,17 @@ Kirby CLI **2.1.0** ships `kirby migrate:to:symfony-yaml`. This is a Kirby CLI c
 - Replace deprecated model permissions checks with `$page->guards()->isAvailable('update')`; execution checks use `ensureExecutable()`. **Role permission configuration and `$role->permissions()` are not this deprecated model API** and remain relevant.
 - Use named arguments for Kirby exceptions instead of a single options array. Custom validators cannot override core validator names.
 - Reserve `push()`, `endpush()` and `stack()` for template stacks; reserve `$slot` and `$slots` in template data. Replace the removed video KirbyTag `style` option with a CSS class.
+- Audit plugins for removed content/lock methods (`readContent()`, `writeContent()`, `isLocked()`), array reads from `inventory()`, direct lazy-collection data access and custom cache drivers. See `kirby://kb/scenarios/84-kirby-6-core-contracts` for current APIs. Remove obsolete Kirby 3/4 `.lock` files from content and version control.
+- Keep explicit representation URLs for clients that must still work against Kirby 5. On the upgraded site, verify header negotiation through HTTP, including shared cache hits if applicable.
 
 ## Panel plugins, authentication and editors
 
 Follow `kirby://kb/panel/compat-k5-k6-migration` for PHP field classes, Vue 3, ESM, trusted HTML and Panel controllers. Rebuilding JavaScript alone does not port array-based PHP fields or custom sections.
 
 - Remove `panel.vue.compiler`. Favicon arrays use per-icon `rel` and `href`, not the old keyed `url` notation. Check custom CSS for renamed field classes and removed variables.
-- All users must log in again: old login cookies are rejected. Tell editors before the switch; check their browser against the [Panel browser targets](https://github.com/getkirby/kirby/blob/6.0.0/panel/.browserslistrc) (including Chrome/Edge 124+, Firefox 125+ and Safari 17.5+).
-- Frontend login flows should use `$kirby->auth()->authenticate('password', $email, $password)` and handle `Kirby\Auth\Status` / `Kirby\Auth\State::Pending`, then `verifyChallenge()`. A pending second factor is **not** a completed login. `login2fa()` is deprecated; password-only `login()` cannot complete 2FA.
+- Tell editors to log in again after the switch. Old login cookies are rejected, and in-flight challenges must restart. Check their browser against the [Panel browser targets](https://github.com/getkirby/kirby/blob/6.0.0/panel/.browserslistrc) (including Chrome/Edge 124+, Firefox 125+ and Safari 17.5+).
+- Replace `login2fa()` with `$kirby->auth()->authenticate('password', $email, $password)`. Inspect the returned `$status` with `$status->state()` or `$status->is(Kirby\Auth\State::Pending)` and complete a pending step with `verifyChallenge()`. Password-only `login()` cannot complete 2FA.
+- Update built-in password, code and reset forms and API Basic Auth clients to use email addresses, not user IDs or UUIDs. Ordinary user lookup still accepts those identifiers.
 - Users can opt into 2FA even when it is not globally required. Basic Auth cannot complete a second factor; use an appropriately scoped dedicated API user rather than weakening an editor's account.
 - Passkeys require HTTPS (except localhost), are host-bound and need `webauthn` in the relevant configured methods/challenges. Staging credentials do not transfer automatically to a production hostname.
 - Port custom challenges to `Kirby\Auth\Challenge`; the old Panel `login` extension is removed. Replace `user.changeTotp` hooks with `user.changeSecret` hooks.
@@ -116,7 +122,7 @@ Follow `kirby://kb/panel/compat-k5-k6-migration` for PHP field classes, Vue 3, E
 ## Acceptance checklist
 
 - No duplicate blueprint names, ignored presets or custom-section error boxes.
-- Lists render without content writes; picker selections survive save/reload and resolve to the same models.
+- Lists render without content writes; picker selections survive save/reload. Test upload blueprint/destination and allowed and excluded moves.
 - Serialized dates, booleans, nested fields and references round-trip on a sample in each language.
 - Plugins load without console errors; field input, dialogs, drawers, API routes and authorization work for allowed and denied roles.
 - Frontend login handles success, pending challenge, failure, logout and expired sessions; editors can recover access.
@@ -126,18 +132,18 @@ Follow `kirby://kb/panel/compat-k5-k6-migration` for PHP field classes, Vue 3, E
 
 Use the release overview and migration guides for the upgrade sequence, and the following references for specific contracts:
 
-| Topic                                                                 | Canonical guidance                                                                                                           |
-| --------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| Fields, sections, root references, options and YAML                   | `kirby://kb/panel/reference-fields`, `kirby://glossary/blueprint`, `kirby://glossary/yaml`                                   |
-| Picker storage and display exclusion                                  | `kirby://field/pagepicker/update-schema`, `kirby://field/filepicker/update-schema`, `kirby://field/userpicker/update-schema` |
-| Query operators, escaping and lazy branches                           | `kirby://glossary/query-language`                                                                                            |
-| Template stacks and content negotiation                               | `kirby://glossary/template`, `kirby://glossary/content-representation`                                                       |
-| PHP types, forms, serialization, UUIDs, exceptions, MIME and sessions | `kirby://kb/scenarios/84-kirby-6-core-contracts`                                                                             |
-| Guards and role permissions                                           | `kirby://glossary/permissions`                                                                                               |
-| Auth policy, passkeys, pending challenges and recovery                | `kirby://kb/scenarios/43-user-registration-and-login`                                                                        |
-| Live editor, date input, feedback and buttons                         | `kirby://kb/panel/reference-editor`                                                                                          |
-| Vue components, ID previews, selection, state requests and CSS        | `kirby://kb/panel/reference-runtime`                                                                                         |
-| Plugin build, PHP field/auth classes and controller ports             | `kirby://kb/panel/compat-k5-k6-migration`                                                                                    |
+| Topic                                                          | Canonical guidance                                                                                                           |
+| -------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| Fields, list/upload rules, root references, options and YAML   | `kirby://kb/panel/reference-fields`, `kirby://glossary/blueprint`, `kirby://glossary/yaml`                                   |
+| Picker storage and display exclusion                           | `kirby://field/pagepicker/update-schema`, `kirby://field/filepicker/update-schema`, `kirby://field/userpicker/update-schema` |
+| Query operators, escaping and lazy branches                    | `kirby://glossary/query-language`                                                                                            |
+| Template stacks, content negotiation and redirects             | `kirby://glossary/template`, `kirby://glossary/content-representation`, `kirby://kb/scenarios/13-custom-routes`              |
+| PHP types, field methods, storage, HTTP and sessions           | `kirby://kb/scenarios/84-kirby-6-core-contracts`, `kirby://glossary/field-method`                                            |
+| Guards and role permissions                                    | `kirby://glossary/permissions`                                                                                               |
+| Auth policy, passkeys, pending challenges and recovery         | `kirby://kb/scenarios/43-user-registration-and-login`                                                                        |
+| Live editor, date input, picker feedback, statuses and buttons | `kirby://kb/panel/reference-editor`, `kirby://glossary/status`                                                               |
+| Vue components, ID previews, requests, CSRF and responses      | `kirby://kb/panel/reference-runtime`                                                                                         |
+| Plugin build, PHP field/auth classes and controller ports      | `kirby://kb/panel/compat-k5-k6-migration`                                                                                    |
 
 The advanced embed, SVG, map and barcode articles now describe Kirby 6 implementation contracts instead of copyable Vue 2 sketches. They are recipes, not certified third-party plugin builds. This coverage includes developer-facing features and breaking contracts; the upstream changelog remains the source for every internal refactor and cosmetic fix. Documentation/link checks do not prove every integration runs.
 

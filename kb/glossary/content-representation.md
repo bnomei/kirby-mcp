@@ -8,16 +8,15 @@ This is commonly used for lightweight project-local JSON endpoints (e.g. “load
 
 ## Request a format with Accept
 
-Kirby 6 also selects existing representation templates from the HTTP `Accept` header. For `article.json.php`, request `Accept: application/json` at the page's ordinary URL; for `article.md.php`, use `Accept: text/markdown`. Explicit `.json`/`.md` URLs remain available. The representation must exist and its MIME type must be recognized.
+Kirby selects an existing representation from the HTTP `Accept` header at the page's ordinary URL. Use `application/json` for `article.json.php` or `text/markdown` for `article.md.php`. An explicit `.json` or `.md` URL takes precedence over `Accept`; if negotiation finds no match, Kirby renders HTML.
 
 ```sh
+curl -i -H 'Accept: text/html' https://example.com/blog/article
 curl -i -H 'Accept: application/json' https://example.com/blog/article
-curl -i -H 'Accept: text/markdown' https://example.com/blog/article
+curl -i -H 'Accept: text/html' https://example.com/blog/article.json
 ```
 
-Verify body and Content-Type against the explicit-extension request and an HTML control. Configure shared caches/CDNs to distinguish negotiated representations (for example through an appropriate `Vary: Accept` policy); do not assume a cache keyed only by URL is safe. Render-tool `contentType` tests do not exercise HTTP negotiation.
-
-For Kirby 5 clients, retain explicit-extension requests until the CMS is upgraded; adding an Accept header alone does not create this behavior there. Source: https://getkirby.com/releases/6/more-details#content-negotiation.
+Compare body and `Content-Type` at the origin. At a shared cache, warm HTML first, then test the other format; repeat with a cold cache in reverse order. Verify both variants on cache hits and check the final `Vary` headers. If the cache relies on `Vary`, ensure both variants include `Accept` without dropping other values. Test weighted, wildcard or `q=0` headers if clients depend on them. Render-tool `contentType` tests do not exercise HTTP negotiation.
 
 ## In prompts (what it usually implies)
 

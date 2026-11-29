@@ -1,4 +1,4 @@
-# Kirby 6 PHP, storage and HTTP contracts
+# Kirby PHP, storage and HTTP contracts
 
 Use these contracts when writing plugins, migrations, custom models or API endpoints. For the upgrade sequence and compatibility mappings, read `kirby://kb/scenarios/83-migrate-kirby-5-to-6`.
 
@@ -18,6 +18,8 @@ $stored = $form->toStoredValues();
 
 PHP `$model->update()` and `Form::submit()` accept supported objects/collections for blueprint fields: files/pages/users for pickers, structure/blocks collections, content fields and `DateTime` values. The field class performs the conversion. This does **not** make PHP objects valid JSON MCP arguments: use the appropriate `kirby://fields/update-schema` resource and JSON payload for MCP calls. Display fields are never content-write targets.
 
+Saving or changing a template preserves existing content keys that match display fields. To clean up a stale key, review it and explicitly remove it in a content migration.
+
 Use explicit validation for bulk updates when invalid data must be rejected. Invalid option values are preserved rather than cleaned automatically. Non-numeric number input stores an empty value rather than zero; number/range `toNumber()` returns null for empty input. `Str::float()` returns null for non-numeric input, so distinguish absent/invalid values from zero.
 
 `Txt::encodeValue()` encodes booleans as `true`/`false` strings and an empty array as an empty string. Do not assume direct text serialization is the same as a field's storage conversion. Quote dates in nested YAML. Read back values using their field converters and compare intended semantics, not old byte formatting.
@@ -26,11 +28,13 @@ Use explicit validation for bulk updates when invalid data must be rejected. Inv
 
 Resolve classes with `Kirby\Form\Field::resolve($type)` and construct them with named arguments. Pass model/siblings at construction; a custom constructor must forward remaining `mixed ...$args`. Define typed `#[Prop]` properties and defaults, with optional getters/setters/export names. `config()` supplies configuration defaults; blueprint options take precedence. Nested forms implement `ProvidesNestedForm`.
 
-The registered name determines field type. Use canonical picker names in PHP lookups; old picker names only normalize in blueprints. Use `Kirby\Form\FieldOptions`, `Kirby\Blueprint\Blueprint` and `Kirby\Api\Api` in new code. Custom `ModelWithContent` subclasses must implement `apiUrl()`. `Kirby\Cms\Model` is the shared base for content models and languages.
+The registered name determines field type. Use `pagepicker`, `filepicker` and `userpicker` in PHP lookups. Use `Kirby\Form\FieldOptions`, `Kirby\Blueprint\Blueprint` and `Kirby\Api\Api`. Custom `ModelWithContent` subclasses must implement `apiUrl()`. `Kirby\Cms\Model` is the shared base for content models and languages.
 
-Core content-field methods and validators are real PHP methods; custom methods/validators must use non-conflicting names. Unknown field methods throw `BadMethodCallException`. Do not enumerate removed core field-method alias registries to discover callable methods.
+Use non-conflicting names for custom field methods and validators. Register custom field methods as bindable closures, e.g. `fn ($field) => MyFormatter::format($field)`, not static closures or first-class/array callables. Unknown field methods throw `BadMethodCallException`. See `kirby://glossary/field-method`.
 
-`App::models()` and `Uuid::index()` generators are keyed by ID. Lazy collections skip items that fail hydration. `Fields` and sibling behavior use `Kirby\Cms\Collection`; do not assume Toolkit collection inheritance. `Fieldset::name()` falls back to a labelized type.
+`App::models()` and `Uuid::index()` generators are keyed by ID. Use `foreach` or `data()` in custom methods on lazy collections; `$this->data` can be unhydrated. Iteration skips items that fail hydration. `Fields` and sibling behavior use `Kirby\Cms\Collection`; `Fieldset::name()` falls back to a labelized type.
+
+Use `$model->version()->read()`, `save()` or `update()` for deliberate version-level storage access, and `$model->lock()->isLocked()` for lock state. `inventory()` returns an `Inventory` object; use `children()`, `files()` and `template()`. Cache drivers that extend `Kirby\Cache\Cache` directly implement `enabled(): bool`.
 
 Use `Uuid::from()` for UUID strings, `Permalink::from()` for permalink strings and `Uuid::for()` for model objects. See `kirby://glossary/uuid`. Use `Language::isLastLanguage()` for the only remaining language; `isLast()` means last in the collection.
 
@@ -48,7 +52,7 @@ Use `Uuid::from()` for UUID strings, `Permalink::from()` for permalink strings a
 
 Store serializable scalar/array data in sessions, not objects. Use `Kirby\Session\Data`, `Store`, `FileStore`, and `Sessions::factory()`. Handler access is `$kirby->sessions()`; `find($token)` selects a session, `create(['mode' => 'manual'])` creates a manual session, `detect()`/`track()` handle detection/tracking and `cookie()->name()`/`domain()` expose cookie properties.
 
-Cookies are HMAC-SHA256 signed and secure by default on HTTPS. Do not weaken secure cookies to work around an incorrect proxy/HTTPS setup. A Kirby 5 upgrade invalidates previous session cookies and in-flight auth challenges; users log in again.
+Cookies are HMAC-SHA256 signed and secure by default on HTTPS. Do not weaken secure cookies to work around an incorrect proxy/HTTPS setup.
 
 Use `$kirby->auth()->methods()`, `challenges()` and `limits()` for enabled methods/challenges and rate-limit operations. For guarded operations use the auth instance's `guard()` method. A custom method's `type()` returns its registration key. A pending login is not authenticated; keep challenge secrets out of exported props. See `kirby://kb/panel/compat-k5-k6-migration` and `kirby://kb/scenarios/43-user-registration-and-login`.
 

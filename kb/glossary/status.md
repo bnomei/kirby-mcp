@@ -31,6 +31,20 @@ These states affect how pages are stored on disk and how they appear in collecti
 <?php endforeach ?>
 ```
 
+In a page blueprint, set `status.<name>.icon` (a Panel icon or emoji) and `theme` for the status button, page list and change-status dialog:
+
+```yaml
+status:
+  draft: Draft
+  unlisted:
+    label: In review
+    icon: preview
+    theme: purple
+  listed: Listed
+```
+
+This changes presentation, not access: an unlisted page remains public by URL.
+
 ## MCP: Inspect/verify
 
 - Use `kirby_render_page` to verify what the frontend outputs for a specific page id/uuid.
@@ -47,3 +61,4 @@ These states affect how pages are stored on disk and how they appear in collecti
 ## Links
 
 - https://getkirby.com/docs/guide/content/publishing-workflow
+- https://getkirby.com/docs/reference/panel/blueprints/page#statuses

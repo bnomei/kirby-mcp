@@ -52,9 +52,9 @@ Most dialogs use built-in components (`k-form-dialog`, `k-text-dialog`, etc.). I
 - Use `Panel::go()` to redirect after submit if needed.
 - The dialog key defines the `{pattern}`; omit the `panel/` prefix.
 
-Kirby 6 retains `load`/`submit` closures and supports a controller class under `action`. Extend `Kirby\Panel\Controller\DialogController` (or `DrawerController`), use `factory()` to resolve route arguments and implement `load()`/`submit()`. Kirby 5 legacy `controller`/`::for()` examples must be ported to this contract. Drawers live under the area's `drawers` key. Return UI objects such as `Kirby\Panel\Ui\Dialog\FormDialog` or existing component/props arrays.
+Use `load`/`submit` closures or register a controller class under `action`. Extend `Kirby\Panel\Controller\DialogController` (or `DrawerController`), use `factory()` to resolve route arguments and implement `load()`/`submit()`. Drawers live under the area's `drawers` key. Return UI objects such as `Kirby\Panel\Ui\Dialog\FormDialog` or component/props arrays.
 
-Plain text props are escaped in Kirby 6. For markup, use trusted `HtmlString` values with escaped substitutions, not raw user HTML.
+Plain text props are escaped. For markup, use trusted `HtmlString` values with escaped substitutions, not raw user HTML. See `kirby://kb/panel/reference-runtime` for CSRF and response actions.
 
 ## Common UI components
 

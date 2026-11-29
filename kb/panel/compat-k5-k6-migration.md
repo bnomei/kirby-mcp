@@ -17,6 +17,8 @@ Custom sections are removed, not auto-converted. Port them to `DisplayField`, re
 - Replace `$listeners` with `$attrs`, `$set`/`$delete` with assignment/deletion, `beforeDestroy`/`destroyed` with `beforeUnmount`/`unmounted`, and Vue-instance event buses with `$panel.events`. Unsubscribe on unmount.
 - Vue plugin `install()` receives an app, not the Vue constructor. Use `app.config.globalProperties` and `app.component()`.
 - Recheck third-party Vue libraries, Panel component names, CSS classes and slots against the installed tag; there is no Vue 2 compatibility runtime.
+- Replace `k-dropdown-content`, Fiber and bubble components, and `$helper.link.preview()` with the components and model preview helpers in `kirby://kb/panel/reference-runtime`. Use current CSS tokens or explicit spacing in place of removed numbered spacing variables.
+- Replace references to `media/plugins/index.js`, `index.css` and `Plugins::url()` with per-plugin URLs. Variables declared at the top of a plugin module are no longer shared globals.
 
 ## Trusted HTML
 
@@ -29,6 +31,10 @@ Use `$kirby->panel()` for instance APIs (`url()`, `areas()`, `access()`, `isStat
 Area closures and `component`/`props` arrays still work. New controllers extend the matching `Kirby\Panel\Controller\ViewController`, `DialogController`, `DrawerController`, `DropdownController`, `SearchController` or `RequestController`. Register their class as `action`; `factory()` resolves route parameters, `load()` returns UI, and dialog/drawer `submit()` handles input. UI objects live in `Kirby\Panel\Ui`. Do not assume the old `controller`/`::for()` contract.
 
 Core route definitions now contain controller classes. Call the matching controller's `factory()->load()` rather than invoking a core array closure. To override a core search, set `action`: legacy `query` loses to an existing core `action`. Dialog/drawer `load`/`submit` overrides still take precedence. The former “Fiber” response is now Panel state. Test authorization on backend routes, not just menu visibility.
+
+- Custom preview views use `mode` instead of `versionId`.
+- Replace the global `pages/create` dialog with the field's `create` dialog. Blueprint API queries use `field`, field components use `endpoints.field`, and list events use `field.loaded` instead of `section.loaded`.
+- Migrate custom Panel `fetch()` calls to the Panel request helpers or supply `X-CSRF`. Replace `successEvents()`, `successNotification()` and `successRedirect()` on dialogs and drawers with `panel.act()`. See `kirby://kb/panel/reference-runtime`.
 
 ## Authentication and sessions
 

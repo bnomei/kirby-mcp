@@ -5,6 +5,10 @@ The format is based on Keep a Changelog and this project adheres to Semantic Ver
 
 ## [Unreleased]
 
+## [6.6.0] - 2026-11-29
+
+- Refresh the bundled knowledge base from the Kirby 6 changelog, covering list and picker blueprints, Panel requests, authentication, content storage, and HTTP content negotiation. Keep Kirby 5 compatibility notes in the migration guides.
+
 ## [6.5.0] - 2026-11-25
 
 - Require Kirby 6.0.0 or newer within major 6 for runtime operations. Test against the released Starterkit and Plainkit matching the Composer lock instead of replacing their bundled core.

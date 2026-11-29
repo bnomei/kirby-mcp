@@ -112,7 +112,7 @@ layout: list
 fields:
   drafts:
     extends: fields/articles
-    status: drafts
+    status: draft
 ```
 
 ### Reuse a tab mixin
@@ -140,7 +140,7 @@ tabs:
   seo: tabs/seo
 ```
 
-Kirby 5 legacy `preset` shortcuts are removed in Kirby 6; explicitly declare their fields. Built-in sections auto-convert, but custom sections must be ported to display fields. Root-level field definitions can also be placed in tabs/columns with list references (`fields: [text]`), not a mapping such as `text: true`. Keep names unique case-insensitively across the whole blueprint.
+Root-level field definitions can also be placed in tabs/columns with list references (`fields: [text]`), not a mapping such as `text: true`. Keep names unique case-insensitively across the whole blueprint. For ports, see `kirby://kb/scenarios/83-migrate-kirby-5-to-6`.
 
 ### Unset parts of an extended mixin
 

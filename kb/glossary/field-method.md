@@ -17,6 +17,7 @@ In everyday Kirby template code you’ll see chains like `$page->title()->escape
 
 - Field methods live on `Kirby\Content\Field`
 - Common examples: `escape()`, `exists()`, `isEmpty()`, `or()`, `toBool()`, `toDate()`, `toString()`, `kt()`
+- `$page->category()->toEnum(Category::class)` returns the matching case of a backed enum, or `null` for an empty or unmatched value.
 - Extendable via plugin extension: `field-methods`
 
 ## Example
