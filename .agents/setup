@@ -29,7 +29,8 @@ if ((${#missing_php_packages[@]})); then
         trap - EXIT
     fi
 
-    php_source='deb [signed-by=/usr/share/keyrings/debsuryorg-archive-keyring.gpg] https://packages.sury.org/php/ bookworm main'
+    . /etc/os-release
+    php_source="deb [signed-by=/usr/share/keyrings/debsuryorg-archive-keyring.gpg] https://packages.sury.org/php/ ${VERSION_CODENAME:?} main"
     if [[ ! -f /etc/apt/sources.list.d/php.list ]] || ! grep -Fqx "$php_source" /etc/apt/sources.list.d/php.list; then
         printf '%s\n' "$php_source" | sudo tee /etc/apt/sources.list.d/php.list >/dev/null
     fi
