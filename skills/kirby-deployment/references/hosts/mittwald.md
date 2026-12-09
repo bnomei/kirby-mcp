@@ -51,12 +51,14 @@ brew tap mittwald/cli && brew trust --formula mittwald/cli/mw && brew install mw
 
 ## Content
 
-`mw app download` and `mw app upload` wrap rsync and take `--remote-sub-directory`, `--exclude` and `--dry-run`. Mittwald calls `upload` a development tool, not a deployment. Resolve the actual content path first; with Deployer it may be under `shared/`. Preview the pull into a private snapshot directory outside the checkout. This example is for a flat-kit app without Deployer:
+`mw app download` and `mw app upload` wrap rsync and take `--remote-sub-directory`, `--exclude` and `--dry-run`. Mittwald calls `upload` a development tool, not a deployment. Resolve the actual content path first; with Deployer it may be under `shared/`. To stage a consistent download, set `snapshot_dir` to a new private directory outside checkout, release and web roots. This example is for a flat-kit app without Deployer:
 
 ```sh
 mw app download "${app_id:?}" --remote-sub-directory=content --target "${snapshot_dir:?}" \
   --exclude _changes --exclude .lock --dry-run
 ```
+
+After checking the download preview, repeat without `--dry-run` to populate the staging directory. To sync into the project, follow [Pull server edits into the local project](../generic.md#pull-server-edits-into-the-local-project) with `remote_content` set to the downloaded directory containing the page folders. The download preview does not show which working-copy files the local pull will overwrite.
 
 ## Documentation
 

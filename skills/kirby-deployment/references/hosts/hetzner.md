@@ -40,7 +40,7 @@ Hetzner sells Cloud servers (self-managed VPS) and Webhosting (shared hosting, m
 
 ## Content
 
-Sync with rsync as in `generic.md`: on Cloud as is, on Webhosting L and XL with `-e 'ssh -p 222'`. Without SSH, use SFTP at the confirmed content root: pull into a private snapshot outside the checkout, then reconcile into a separate upload source if a push is needed. Exclude `_changes` and `.lock`. Pause live writers through the final push, preview exact overwrites against the current destination, and apply only the approved list without deletions.
+Follow [Sync content](../generic.md#sync-content): on Cloud use rsync as shown; on Webhosting L and XL add `-e 'ssh -p 222'` for the remote transfer. Without SSH, download the confirmed server content root by SFTP to a fresh private directory, excluding `_changes` and `.lock`. Use that directory as the source for the generic local preview and approved pull. For a push, follow the separate SFTP push procedure.
 
 ## Documentation
 
