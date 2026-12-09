@@ -90,7 +90,7 @@ On an auto-deploy branch, a Git push deploys immediately. Treat that push as the
 - **The license is not excluded.** `/site/config/.license` is missing from the template's patterns, so every deployment of a Plainkit or Starterkit project deletes a license activated in the Panel. Add `/site/config/.license` to the patterns. The Composerkit's `data/storage/.license` is covered by `/data/`.
 - **Environments created before October 2026** lack `/site/accounts` and `/site/sessions`: every deployment deletes the Panel users created on the server. Add both.
 - **Live content stays on the server.** The template excludes `/content` and `/data/`. Keep those protections when editors work in the Panel. If the project explicitly owns content in Git, review the content for release and narrow only the necessary excludes while keeping all other state protected.
-- **Composerkit cache.** The template clears `site/cache`; point the post-deploy step at the resolved page cache under `data/runtime/cache` instead.
+- **Page cache.** The template assumes a file cache under `site/cache`. For Composerkit's file cache, point the post-deploy step at the resolved page cache under `data/runtime/cache`. For other drivers, use the site's driver-specific procedure.
 - **Composerkit languages.** `data/storage/languages` falls under `/data/`, so committed language files are not in the Git deployment. If they need updating, include an explicit, reviewed transfer that preserves server-only language files.
 
 ### rsync only

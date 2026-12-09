@@ -28,15 +28,16 @@ Use Kirby 6 conventions. Keep code deployment separate from live content and per
 
 Use `kirby:kirby_roots` for the inspected project. It does not establish the remote paths; verify the target's actual roots and document roots separately. Custom roots can move any of these paths.
 
-| Root       | Plainkit, Starterkit   | Composerkit                         | Treatment                                                      |
-| ---------- | ---------------------- | ----------------------------------- | -------------------------------------------------------------- |
-| `content`  | `content/`             | `data/storage/content/`             | Protect when edited live; ship only reviewed Git-owned content |
-| `_changes` | `content/**/_changes/` | `data/storage/content/**/_changes/` | Preserve live copies; exclude from code and normal sync        |
-| `media`    | `media/`               | `public/media/`                     | Exclude; Kirby regenerates it                                  |
-| `accounts` | `site/accounts/`       | `data/storage/accounts/`            | Protect; provision separately                                  |
-| `sessions` | `site/sessions/`       | `data/runtime/sessions/`            | Protect; never content-sync                                    |
-| `cache`    | `site/cache/`          | `data/runtime/cache/`               | Exclude; clear only the page cache after deploy                |
-| `license`  | `site/config/.license` | `data/storage/.license`             | Protect; provision separately                                  |
+| Root        | Plainkit, Starterkit   | Composerkit                         | Treatment                                                      |
+| ----------- | ---------------------- | ----------------------------------- | -------------------------------------------------------------- |
+| `content`   | `content/`             | `data/storage/content/`             | Protect when edited live; ship only reviewed Git-owned content |
+| `_changes`  | `content/**/_changes/` | `data/storage/content/**/_changes/` | Preserve live copies; exclude from code and normal sync        |
+| `media`     | `media/`               | `public/media/`                     | Exclude; Kirby regenerates it                                  |
+| `accounts`  | `site/accounts/`       | `data/storage/accounts/`            | Protect; provision separately                                  |
+| `languages` | `site/languages/`      | `data/storage/languages/`           | Protect Panel-edited translations; deploy Git-owned files      |
+| `sessions`  | `site/sessions/`       | `data/runtime/sessions/`            | Protect; never content-sync                                    |
+| `cache`     | `site/cache/`          | `data/runtime/cache/`               | Exclude; clear only the page cache after deploy                |
+| `license`   | `site/config/.license` | `data/storage/.license`             | Protect; provision separately                                  |
 
 Also protect server-only config, secrets (including `.env`), plugin data, and `.kirby-mcp/` when using remote MCP. Its OAuth state is private and must survive deployments. Keep credentials and live snapshots out of Git, release packages, and command output. Build and inspect a release from approved inputs; a `.gitignore` entry does not exclude files from a filesystem upload.
 
@@ -66,12 +67,12 @@ When the user asks where to host, read only the `## Fits` and `## Trade-offs` se
 - For a push, pause Panel and background writes before taking the final server snapshot. Keep them paused through reconciliation, the exact dry run, approval, transfer and verification. If writes cannot be paused or the target changes, stop and prepare a fresh plan.
 - Transfer only the agreed files under the resolved content root. Exclude `_changes` and `.lock` from normal sync, but keep unsaved edits in the private recovery backup. Do not mirror or delete by default. A requested delete needs its own recovery backup and an approved preview that includes the exact deletions.
 - Uploads travel with `content/`: Kirby stores each original file next to its page's text file, e.g. `content/blog/post/photo.jpg` with its metadata in `photo.jpg.txt`.
-- `media/` holds only thumbs and public copies, regenerated on each server: its folder names hash the server's content path, so a synced copy is never used.
+- Leave `media/` out of the sync. Kirby regenerates thumbs and public copies on the destination.
 - Migrate accounts and the license only as a separate approved operation to the confirmed destination. Never overwrite an existing account store with development accounts.
 
 ## Cache after a deployment
 
-- Empty the page cache (`site/cache/<domain>/pages` by default) after every deployment, unless the host's post-deploy command does it; templates changed, cached HTML did not.
+- After a code deployment, clear the page cache if active, unless the host already did it. For the file driver, use the site's resolved page-cache directory. For other drivers, confirm the clear affects only this site's page cache; do not flush a shared store.
 - `kirby:kirby_cache_clear` only clears caches of the MCP process. It does not touch `site/cache` on any server.
 
 ## Common pitfalls
@@ -80,12 +81,12 @@ When the user asks where to host, read only the `## Fits` and `## Trade-offs` se
 - Committing `content/` and editing in the Panel on the server: the next deployment overwrites the Panel edits, or the git copy drifts.
 - Hardcoding Plainkit paths in a Composerkit or custom-roots project.
 - Uploading a local `vendor/` built with another PHP version than the server's.
-- Deploying the Kirby MCP adapter without its package: with `bnomei/kirby-mcp` in `require-dev`, a build that runs `composer install --no-dev` removes the classes that `site/plugins/kirby-mcp/index.php` loads, and every request fails with HTTP 500. Keep `site/plugins/kirby-mcp/` and `site/commands/mcp/` out of git, or install the package as a production dependency as in https://github.com/bnomei/kirby-mcp/blob/main/docs/install/remote.md.
+- With `bnomei/kirby-mcp` in `require-dev`, `composer install --no-dev` leaves the copied adapter inactive. Kirby can still serve the site. To serve MCP too, [install the package as a production dependency](https://github.com/bnomei/kirby-mcp/blob/main/docs/install/remote.md).
 
 ## Workflow
 
-1. Call `kirby:kirby_init` and `kirby:kirby_roots` for the local project. Read `kirby://config/debug` and `kirby://config/cache` when the runtime is installed. Verify the target, effective roots, document roots and host deployment settings without dumping secrets.
+1. Call `kirby:kirby_init` and `kirby:kirby_roots` for the local project. Verify the target, effective roots, document roots and host deployment settings. On the target, confirm debug is off, whether page caching is active and which driver it uses. Read only those settings; the full cache configuration can contain credentials.
 2. Prepare the release or reconciled content transfer and identify the protected data, backup and rollback. Keep automatic deployments disabled during initial configuration on existing environments.
 3. Show the exact destination and itemized dry run, including any overwrites and deletions. If the platform cannot dry-run a release, show the reviewed commit and file list, effective preservation rules and expected changes. Get approval before deploying, enabling triggers, modifying live configuration or transferring into an existing tree. Any change to the approved scope, target or operation requires a new preview and approval.
 4. Execute the approved operation. Sync content only if separately requested and approved; code deployment alone does not authorize a content push.
-5. Clear the resolved server page cache after a code deploy. Verify the site, existing content, private-path blocks and a Panel login before resuming editor writes or removing setup restrictions.
+5. After a code deploy, check the page cache as described above. Verify the site, existing content, private-path blocks and a Panel login before resuming editor writes or removing setup restrictions.

@@ -18,10 +18,11 @@ rsync -ricz --dry-run \
   --exclude=.git --exclude='.env*' --exclude=/.kirby-mcp \
   --exclude=/content --exclude=/media \
   --exclude=/site/accounts --exclude=/site/sessions --exclude=/site/cache \
-  --exclude=/site/config/.license \
+  --exclude=/site/config/.license --exclude=/site/languages \
   "${release_dir:?}/" user@example.com:/var/www/example.com/
 ```
 
+- The example protects Panel-edited language files. Omit the `languages` exclusion if Git owns those files.
 - Confirm `$release_dir` names the inspected staging directory, then run the preview. If it skips any required files, stop and revise the release plan. Apply it only after approval, changing only `--dry-run`. Do not add `--delete`. For an explicitly requested cleanup, back up the destination and preview and approve the exact cleanup separately.
 - Build dependencies with `composer install --no-dev` in the staged release on compatible PHP, or in a private release directory on the server before making it live. Do not upload the working copy's `vendor/`.
 - For SFTP, use the same inspected release and compare the file list against the target before approval. Upload only the approved files; do not mirror, delete or fall back to plain FTP.
@@ -52,7 +53,7 @@ Resolve both filesystem content roots independently. Set `remote_content` to the
 
 ### Push reconciled edits to the server
 
-Back up the full live destination privately before overwriting it. With live writers paused, pull a separate comparison copy to a fresh private directory. Reconcile it with local content and put only the agreed changes in a separate private `transfer_dir`, relative to the content root. Preview the push:
+Back up the full live destination privately before overwriting it. With live writers paused, pull a fresh private comparison copy and reconcile it with local content. For moves, renames and status changes, use Kirby's page actions or plan the move separately: pushing `_drafts/news/` alone leaves the old `1_news/` public. Put only the agreed file additions and updates in a separate private `transfer_dir`, relative to the content root. Preview the push:
 
 ```sh
 rsync -ricz --dry-run --exclude=_changes --exclude=.lock \
@@ -67,7 +68,7 @@ Configure shared directories and shared files outside the release tree before th
 
 ## After a deployment
 
-Clear only the page cache at the confirmed server cache path. Open the site, check existing content and a Panel login, and confirm private paths are blocked over HTTP on every mapped domain.
+If page caching is active, clear only this site's page cache using its configured driver. Open the site, check existing content and a Panel login, and confirm private paths are blocked over HTTP on every mapped domain.
 
 ## Documentation
 
