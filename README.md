@@ -261,10 +261,12 @@ For custom settings, use the [configuration reference](docs/configuration.md). B
 
 ## Maintenance
 
+Kirby MCP 6.7 requires Kirby CLI `^2.1`, Guzzle `^8.6`, and Guzzle PSR-7 `^3.6`. If your project directly requires an older major version of one of these packages, update that constraint first. Kirby Janitor 6 uses the same CLI version range.
+
 After upgrading the package, refresh the installed runtime files:
 
 ```bash
-composer update bnomei/kirby-mcp
+composer update bnomei/kirby-mcp --with-all-dependencies
 vendor/bin/kirby-mcp update
 ```
 

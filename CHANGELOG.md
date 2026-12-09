@@ -5,6 +5,11 @@ The format is based on Keep a Changelog and this project adheres to Semantic Ver
 
 ## [Unreleased]
 
+## [6.7.0] - 2026-12-09
+
+- Require Kirby CLI `^2.1` so Composer can install Kirby MCP alongside Kirby Janitor 6 ([#19](https://github.com/bnomei/kirby-mcp/issues/19)). The upgrade also requires Guzzle `^8.6` and Guzzle PSR-7 `^3.6`. Update any direct constraints that still pin the older major versions.
+- Keep the existing PHP 8.3+ and Kirby CMS 6 requirements, and leave the MCP PHP SDK at `0.10.0`.
+
 ## [6.6.0] - 2026-11-29
 
 - Refresh the bundled knowledge base from the Kirby 6 changelog, covering list and picker blueprints, Panel requests, authentication, content storage, and HTTP content negotiation. Keep Kirby 5 compatibility notes in the migration guides.
