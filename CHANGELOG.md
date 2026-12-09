@@ -5,6 +5,11 @@ The format is based on Keep a Changelog and this project adheres to Semantic Ver
 
 ## [Unreleased]
 
+## [6.8.0] - 2026-12-09
+
+- Add Frank Lämmer’s `kirby-deployment` skill for deploying Kirby without replacing live content, accounts or the license. It includes a generic guide and notes for fortrabbit, Hetzner, Mittwald and Uberspace ([#15](https://github.com/bnomei/kirby-mcp/pull/15)).
+- Pull server edits into the local project with a full local content backup and an itemized preview before applying changes. Pushing content back to the server is a separate operation ([#20](https://github.com/bnomei/kirby-mcp/pull/20)).
+
 ## [6.7.1] - 2026-12-09
 
 - Keep Kirby sites bootable when `composer install --no-dev` omits the MCP library and the copied plugin adapter is still present. After upgrading locally, run `vendor/bin/kirby-mcp update` before redeploying an existing adapter ([#16](https://github.com/bnomei/kirby-mcp/issues/16)).
