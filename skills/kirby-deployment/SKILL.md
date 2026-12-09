@@ -62,7 +62,7 @@ When the user asks where to host, read only the `## Fits` and `## Trade-offs` se
 
 ## Content sync
 
-- Pull live content into a new private snapshot, not over the working copy. Preserve the local source and reconcile differences in a separate transfer tree. Stop on unresolved conflicts.
+- For a server-to-local sync, back up the entire local content root privately, preview the pull against that same root, then apply only the approved changes there. For inspection alone, download to a new private directory and leave the project untouched. Follow [Sync content](references/generic.md#sync-content) for both directions.
 - For a push, pause Panel and background writes before taking the final server snapshot. Keep them paused through reconciliation, the exact dry run, approval, transfer and verification. If writes cannot be paused or the target changes, stop and prepare a fresh plan.
 - Transfer only the agreed files under the resolved content root. Exclude `_changes` and `.lock` from normal sync, but keep unsaved edits in the private recovery backup. Do not mirror or delete by default. A requested delete needs its own recovery backup and an approved preview that includes the exact deletions.
 - Uploads travel with `content/`: Kirby stores each original file next to its page's text file, e.g. `content/blog/post/photo.jpg` with its metadata in `photo.jpg.txt`.

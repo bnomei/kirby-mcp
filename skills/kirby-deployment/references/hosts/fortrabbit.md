@@ -101,7 +101,7 @@ Confirm the app root (`/data/www/` by default) and transfer only the reviewed re
 
 ## Content
 
-For both workflows, use the generic private snapshot and reconciled rsync procedure over SSH, with the confirmed environment's host and content root. Use `/data/www/content/` only for the default Plainkit layout; Composerkit defaults to `/data/www/data/storage/content/`. Never pull over the checkout or push the entire local content tree. Provision the first Panel user separately as described in the skill; do not copy local development accounts into production.
+For both workflows, follow [Sync content](../generic.md#sync-content) over SSH with the confirmed environment's host and content root. Use `/data/www/content/` only for the default Plainkit layout; Composerkit defaults to `/data/www/data/storage/content/`. Provision the first Panel user separately as described in the skill; do not copy local development accounts into production.
 
 ## Documentation
 

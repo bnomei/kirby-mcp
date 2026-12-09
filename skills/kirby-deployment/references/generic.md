@@ -28,19 +28,38 @@ rsync -ricz --dry-run \
 
 ## Sync content
 
-Confirm the server content root. Keep backups in an owner-only directory outside checkout, release and web roots. Take the final snapshot with live writes paused when preparing a push. Set `$snapshot_dir` to a new, empty directory under that private directory and `$transfer_dir` to a separate private directory holding only reconciled content changes, with paths relative to the content root. Treat both commands as previews:
+### Pull server edits into the local project
+
+Resolve both filesystem content roots independently. Set `remote_content` to the confirmed SSH source (e.g. `user@example.com:/var/www/example.com/content`) and `local_content` to the existing absolute local content directory (`content/` for Plainkit, `data/storage/content/` for Composerkit, or a custom root). Confirm the local project is private and suitable for live content, including draft pages and original uploads. Use this recipe for regular Kirby files and directories; stop for symlinks, nested private stores or custom storage that needs its own transfer plan.
+
+1. Pause local writers until verification. Set `private_dir` to an owner-only directory outside both content roots, the checkout, releases and web roots. Back up the **local** tree, including dotfiles, `_changes` and `.lock`, with no sync exclusions. Stop if the backup fails or cannot be restored.
+
+   ```sh
+   backup_dir=$(mktemp -d "${private_dir:?}/kirby-pull.XXXXXXXX") &&
+     tar -cf "${backup_dir:?}/content.tar" -C "${local_content:?}" .
+   ```
+
+2. Keep the source stable through preview and apply: use a read-only server snapshot or coordinate a pause of all content writers. For SFTP or host download tools, download from that stable source into a new private directory, then set `remote_content` to the downloaded directory containing the page folders. Preview against the actual local project:
+
+   ```sh
+   rsync -ricz --dry-run --exclude=_changes --exclude=.lock \
+     "${remote_content:?}/" "${local_content:?}/"
+   ```
+
+3. Show the source, local destination and itemized additions and overwrites. Resolve conflicting local edits, including pending Panel edits, before applying. Compare the two path lists separately: a no-delete preview omits local-only paths. If the server moved `1_news/` to `_drafts/news/`, leaving both folders would give Kirby two copies of the page. Stop for such moves or file/directory collisions and reconcile them separately; never silently add `--delete`.
+4. After approval, run the same command **without `--dry-run`**. The trailing slash copies the contents into the project: server `1_news/default.txt` becomes local `content/1_news/default.txt` in Plainkit. Nothing is written back to the server. If either tree changes before applying, repeat the preview and approval; renew the backup if the local tree changed.
+5. Verify the pages, drafts and uploads in local Kirby. Keep the backup path for rollback. If rollback is needed, pause local writes, preserve the failed tree privately, and restore `content.tar` into an empty directory at the resolved local content root. Extracting over the failed tree would leave newly downloaded files behind.
+
+### Push reconciled edits to the server
+
+Back up the full live destination privately before overwriting it. With live writers paused, pull a separate comparison copy to a fresh private directory. Reconcile it with local content and put only the agreed changes in a separate private `transfer_dir`, relative to the content root. Preview the push:
 
 ```sh
-# Pull into the private snapshot, never the working copy.
-(umask 077; rsync -ricz --dry-run --exclude=_changes --exclude=.lock \
-  user@example.com:/var/www/example.com/content/ "${snapshot_dir:?}/")
-
-# Push only the reconciled files, with no deletions.
 rsync -ricz --dry-run --exclude=_changes --exclude=.lock \
   "${transfer_dir:?}/" user@example.com:/var/www/example.com/content/
 ```
 
-After the pull preview, save the snapshot and reconcile it with a private copy of the local content. Push only after reviewing the exact changes and getting approval. Keep writers paused until verification; stop and take a fresh snapshot if the target changed. With SFTP, compare against the snapshot to produce the same file-level preview and transfer only the approved files.
+Use the confirmed server root in place of the example. Push only after reviewing the exact changes and getting approval. Keep writers paused until verification; stop and take a fresh snapshot if the target changed. With SFTP, compare against the snapshot to produce the same file-level preview and transfer only the approved files. A local pull never authorizes a push.
 
 ## Release-based tools
 
