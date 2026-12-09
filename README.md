@@ -61,6 +61,8 @@ Then [connect your agent](#connect-your-agent). Your MCP client starts the serve
 
 The installer adds project-local runtime commands, a small Kirby plugin adapter, and `.kirby-mcp/mcp.json`. The MCP library stays in `vendor/`. [Maintenance](#maintenance) explains updates and removal.
 
+**Deploying without local development tools?** `composer install --no-dev` omits Kirby MCP when you install it with `--dev`. Keep the generated `site/commands/mcp/`, `site/plugins/kirby-mcp/`, and `.kirby-mcp/` paths out of local-only deployments. If you already track the adapter, run `vendor/bin/kirby-mcp update` after upgrading locally and deploy the refreshed copy. It skips registration when the library is absent.
+
 **Connecting a hosted site?** Follow the [remote installation tutorial](docs/install/remote.md) for production installation, HTTPS, OAuth, and a restricted Kirby account. Advanced authentication options remain in the [HTTP reference](docs/remote.md). **Want reference access without a project?** See [global reference mode](docs/global-reference.md).
 
 ## Connect your agent
@@ -278,6 +280,7 @@ To uninstall, remove those two directories and the Composer dependency. Delete `
 
 - **Project not found:** run from the project root or pass `--project=/absolute/path/to/project`.
 - **Runtime tools fail:** run `vendor/bin/kirby-mcp install` and ask the agent to check `kirby_runtime_status`.
+- **Runtime status is slow:** set `cli.rootsTimeoutSeconds` in the [project configuration](docs/configuration.md#project-options) to shorten the wait for Kirby to report its roots.
 - **CLI command blocked:** review `cli.allow`, `cli.allowWrite`, and `cli.deny` in the [configuration reference](docs/configuration.md#project-options).
 - **Wrong host-specific config:** set `KIRBY_MCP_HOST` or `kirby.host`.
 - **No dump output:** check `dumps.enabled`, the dump file's permissions, and the render's `traceId`.

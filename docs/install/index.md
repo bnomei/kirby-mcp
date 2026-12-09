@@ -40,6 +40,8 @@ These tutorials describe vendor-documented setup and Kirby MCP's server contract
 
 Local stdio is trusted access to the project, not a Kirby-user permission boundary. Your coding client may also have filesystem or shell tools outside MCP's controls.
 
+If you use MCP only for development, exclude its generated files when deploying with `composer install --no-dev`. If you already deploy a copy of the plugin adapter, [refresh it locally](#keep-installations-current) before redeploying. The updated adapter leaves Kirby running without MCP when Composer omits the package. To serve MCP from the deployed site, follow the [remote installation guide](remote.md) and install the package as a production dependency.
+
 ### Paths and operating systems
 
 Shell examples using `$PWD` target macOS/Linux shells, including a client running inside WSL. Substitute actual absolute paths in JSON/TOML examples. A path must exist on the machine or container that launches the process, not merely on the computer displaying the editor.

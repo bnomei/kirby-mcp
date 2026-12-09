@@ -3,7 +3,41 @@
 declare(strict_types=1);
 
 use Bnomei\KirbyMcp\Cli\KirbyCliRunner;
+use Bnomei\KirbyMcp\Mcp\ProjectContext;
 use Bnomei\KirbyMcp\Mcp\Tools\RuntimeTools;
+use Kirby\Filesystem\Dir;
+
+it('honors the configured roots timeout without retrying discovery', function (): void {
+    $root = sys_get_temp_dir() . '/kirby-mcp-roots-timeout-' . bin2hex(random_bytes(6));
+    $previousRoot = getenv(ProjectContext::ENV_PROJECT_ROOT);
+    $previousBinary = getenv(KirbyCliRunner::ENV_KIRBY_BIN);
+    mkdir($root . '/.kirby-mcp', 0700, true);
+
+    try {
+        file_put_contents($root . '/.kirby-mcp/mcp.json', '{"cli":{"rootsTimeoutSeconds":1}}');
+        file_put_contents($root . '/kirby.php', <<<'PHP'
+<?php
+if (($argv[1] ?? '') !== 'roots') {
+    exit(1);
+}
+file_put_contents(__DIR__ . '/attempts', '1', FILE_APPEND);
+sleep(3);
+var_dump(['commands.local' => __DIR__ . '/custom-commands']);
+PHP);
+        putenv(ProjectContext::ENV_PROJECT_ROOT . '=' . $root);
+        putenv(KirbyCliRunner::ENV_KIRBY_BIN . '=' . $root . '/kirby.php');
+
+        $status = (new RuntimeTools())->runtimeStatus();
+
+        expect($status['message'])->toContain('Kirby CLI roots discovery timed out. Checked the default paths only.');
+        expect($status['commandsRoot'])->toBe($root . DIRECTORY_SEPARATOR . 'site' . DIRECTORY_SEPARATOR . 'commands');
+        expect(file_get_contents($root . '/attempts'))->toBe('1');
+    } finally {
+        putenv(ProjectContext::ENV_PROJECT_ROOT . ($previousRoot === false ? '' : '=' . $previousRoot));
+        putenv(KirbyCliRunner::ENV_KIRBY_BIN . ($previousBinary === false ? '' : '=' . $previousBinary));
+        Dir::remove($root);
+    }
+});
 
 it('skips existing files when force=false during runtime install', function (): void {
     $binary = realpath(__DIR__ . '/../../vendor/bin/kirby');

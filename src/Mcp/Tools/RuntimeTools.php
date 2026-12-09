@@ -430,10 +430,13 @@ final class RuntimeTools
         $runtime = new KirbyRuntimeContext($this->context);
         $projectRoot = $runtime->projectRoot();
         $host = $runtime->host();
-        $commandsRoot = $runtime->commandsRoot();
+        $inspection = $runtime->rootsInspection();
+        $defaultSiteRoot = rtrim($projectRoot, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR . 'site';
+        $commandsRoot = $inspection->roots->commandsRoot() ?? $defaultSiteRoot . DIRECTORY_SEPARATOR . 'commands';
 
         $mcpCommandsDir = rtrim($commandsRoot, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR . 'mcp';
-        $pluginRoot = $runtime->root('plugins', $projectRoot . '/site/plugins') . DIRECTORY_SEPARATOR . 'kirby-mcp';
+        $pluginsRoot = $inspection->roots->get('plugins') ?: $defaultSiteRoot . DIRECTORY_SEPARATOR . 'plugins';
+        $pluginRoot = rtrim($pluginsRoot, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR . 'kirby-mcp';
         $pluginMissing = array_values(array_filter(
             ['index.php', 'composer.json'],
             static fn (string $file): bool => !is_file($pluginRoot . DIRECTORY_SEPARATOR . $file)
@@ -485,6 +488,9 @@ final class RuntimeTools
             : ($installed === false
                 ? 'Runtime commands are not installed. Run kirby_runtime_install (or `kirby mcp:install` once installed).'
                 : 'Runtime commands or plugin adapter are partially installed. Run kirby_runtime_install (or `kirby mcp:update`) to install missing files.');
+        if ($inspection->cliResult->timedOut) {
+            $message = 'Kirby CLI roots discovery timed out. Checked the default paths only. ' . $message;
+        }
 
         return $this->maybeStructuredResult($context, [
             'projectRoot' => $projectRoot,

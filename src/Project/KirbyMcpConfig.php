@@ -142,6 +142,13 @@ final readonly class KirbyMcpConfig
         return $this->stringList($this->data['cli']['deny'] ?? null);
     }
 
+    public function cliRootsTimeoutSeconds(): int
+    {
+        $seconds = $this->data['cli']['rootsTimeoutSeconds'] ?? null;
+
+        return is_int($seconds) ? max(1, min(300, $seconds)) : 30;
+    }
+
     public function kirbyHost(): ?string
     {
         $kirby = $this->data['kirby'] ?? null;

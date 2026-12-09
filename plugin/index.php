@@ -2,4 +2,6 @@
 
 declare(strict_types=1);
 
-Bnomei\KirbyMcp\Mcp\Plugin::register();
+if (class_exists(Bnomei\KirbyMcp\Mcp\Plugin::class)) {
+    Bnomei\KirbyMcp\Mcp\Plugin::register();
+}

@@ -24,7 +24,7 @@ final class KirbyRootsInspector
             projectRoot: $projectRoot,
             args: ['roots'],
             env: $env,
-            timeoutSeconds: 30,
+            timeoutSeconds: KirbyMcpConfig::load($projectRoot)->cliRootsTimeoutSeconds(),
         );
 
         // Only attempt to parse valid CLI output; if command failed, return empty roots

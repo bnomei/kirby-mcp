@@ -10,23 +10,26 @@ Environment overrides must reach the process doing the work: the MCP process for
 
 ## Project options
 
-| Option                  | Type           | Default           | Behavior                                                                                                                        |
-| ----------------------- | -------------- | ----------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| `cache.ttlSeconds`      | integer        | `60`              | In-memory read caches, including command help, roots inspection and completions. Range 0–3600 seconds; 0 disables caching.      |
-| `docs.ttlSeconds`       | integer        | `86400`           | In-memory fetched getkirby.com Markdown cache. Range 0–604800 seconds; 0 disables caching.                                      |
-| `cli.allow`             | string array   | `[]`              | Additional read-command allowlist patterns for `kirby_run_cli_command`; supports `*`, e.g. `plugin:*`.                          |
-| `cli.allowWrite`        | string array   | `[]`              | Additional write-command allowlist patterns; calls still need `allowWrite=true`.                                                |
-| `cli.deny`              | string array   | `[]`              | Always-blocked patterns, including otherwise allowlisted commands.                                                              |
-| `dumps.enabled`         | boolean        | `true`            | Allow `mcp_dump()` writes.                                                                                                      |
-| `dumps.maxBytes`        | integer        | `2097152`         | Compaction threshold in bytes; see [dump storage](#dump-storage-and-redaction). Non-negative; 0 disables size-based compaction. |
-| `dumps.secretPatterns`  | string array   | Built-in patterns | Omit or use `null` for defaults; `[]` disables masking; a supplied list replaces defaults.                                      |
-| `ide.typeHintScanBytes` | integer        | `16384`           | Bytes scanned per controller/model for IDE baseline hints; clamped to 1024–1048576.                                             |
-| `kirby.host`            | string or null | `null`            | Default `KIRBY_HOST` for wrapped CLI calls, selecting host-specific Kirby config.                                               |
-| `eval.enabled`          | boolean        | `false`           | Enable `kirby_eval` / `kirby mcp:eval`; each call still needs confirmation.                                                     |
-| `query.enabled`         | boolean        | `true`            | Enable `kirby_query_dot` / `kirby mcp:query:dot`; each call still needs confirmation.                                           |
-| `activity.enabled`      | boolean        | `false`           | Opt into the admin-only recent-activity indicator; must be JSON `true`.                                                         |
+| Option                    | Type           | Default           | Behavior                                                                                                                        |
+| ------------------------- | -------------- | ----------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `cache.ttlSeconds`        | integer        | `60`              | In-memory read caches, including command help, roots inspection and completions. Range 0–3600 seconds; 0 disables caching.      |
+| `docs.ttlSeconds`         | integer        | `86400`           | In-memory fetched getkirby.com Markdown cache. Range 0–604800 seconds; 0 disables caching.                                      |
+| `cli.allow`               | string array   | `[]`              | Additional read-command allowlist patterns for `kirby_run_cli_command`; supports `*`, e.g. `plugin:*`.                          |
+| `cli.allowWrite`          | string array   | `[]`              | Additional write-command allowlist patterns; calls still need `allowWrite=true`.                                                |
+| `cli.deny`                | string array   | `[]`              | Always-blocked patterns, including otherwise allowlisted commands.                                                              |
+| `cli.rootsTimeoutSeconds` | integer        | `30`              | Time limit for each `kirby roots` discovery subprocess. Clamped to 1–300 seconds.                                               |
+| `dumps.enabled`           | boolean        | `true`            | Allow `mcp_dump()` writes.                                                                                                      |
+| `dumps.maxBytes`          | integer        | `2097152`         | Compaction threshold in bytes; see [dump storage](#dump-storage-and-redaction). Non-negative; 0 disables size-based compaction. |
+| `dumps.secretPatterns`    | string array   | Built-in patterns | Omit or use `null` for defaults; `[]` disables masking; a supplied list replaces defaults.                                      |
+| `ide.typeHintScanBytes`   | integer        | `16384`           | Bytes scanned per controller/model for IDE baseline hints; clamped to 1024–1048576.                                             |
+| `kirby.host`              | string or null | `null`            | Default `KIRBY_HOST` for wrapped CLI calls, selecting host-specific Kirby config.                                               |
+| `eval.enabled`            | boolean        | `false`           | Enable `kirby_eval` / `kirby mcp:eval`; each call still needs confirmation.                                                     |
+| `query.enabled`           | boolean        | `true`            | Enable `kirby_query_dot` / `kirby mcp:query:dot`; each call still needs confirmation.                                           |
+| `activity.enabled`        | boolean        | `false`           | Opt into the admin-only recent-activity indicator; must be JSON `true`.                                                         |
 
 The CLI tool has a built-in allowlist; these arrays extend or restrict it rather than replacing it. Enabling eval or generic commands grants trusted execution, not a sandbox. See [remote boundaries](remote.md#security-boundaries).
+
+Set `cli.rootsTimeoutSeconds` to `6` to make roots discovery give up after six seconds. If discovery times out, `kirby_runtime_status` reports that it checked only the default `site/commands` and `site/plugins` paths. This setting does not change other Kirby CLI command timeouts or the lifetime of the MCP server.
 
 `customTools` is an optional object keyed by `custom_*` tool names (default: none). Each definition binds a fixed CLI command to a title, description and input schema. Commands still need `cli.allow` or `cli.allowWrite`, and `cli.deny` always wins. See [custom tools](custom-tools.md) for paths, a complete example, argument mapping and permissions. Restart the MCP process after changing definitions.
 

@@ -5,6 +5,11 @@ The format is based on Keep a Changelog and this project adheres to Semantic Ver
 
 ## [Unreleased]
 
+## [6.7.1] - 2026-12-09
+
+- Keep Kirby sites bootable when `composer install --no-dev` omits the MCP library and the copied plugin adapter is still present. After upgrading locally, run `vendor/bin/kirby-mcp update` before redeploying an existing adapter ([#16](https://github.com/bnomei/kirby-mcp/issues/16)).
+- Make `kirby_runtime_status` discover the commands and plugin paths in one Kirby CLI call. If discovery times out, status reports that it checked only the default paths. Set `cli.rootsTimeoutSeconds` to shorten the default 30-second wait ([#18](https://github.com/bnomei/kirby-mcp/issues/18)).
+
 ## [6.7.0] - 2026-12-09
 
 - Require Kirby CLI `^2.1` so Composer can install Kirby MCP alongside Kirby Janitor 6 ([#19](https://github.com/bnomei/kirby-mcp/issues/19)). The upgrade also requires Guzzle `^8.6` and Guzzle PSR-7 `^3.6`. Update any direct constraints that still pin the older major versions.
