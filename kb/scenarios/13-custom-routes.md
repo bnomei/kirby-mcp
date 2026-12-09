@@ -69,6 +69,8 @@ return [
 ];
 ```
 
+Use `go('new-path', 301, inherit: true)` to carry the current request's query string and Kirby URL params into the redirect. Values specified by the target take precedence. Check the `Location` header with an extra parameter and a conflicting one.
+
 ### Limit methods
 
 ```php

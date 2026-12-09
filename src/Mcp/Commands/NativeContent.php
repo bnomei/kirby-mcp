@@ -248,7 +248,7 @@ final class NativeContent extends RuntimeCommand
                         throw new \RuntimeException('Uploads disabled or list capacity reached.');
                     }
                     $parent = $field->parentModel();
-                    $template = $field->template() ?? 'default';
+                    $template = $field->blueprint() ?? 'default';
                 } elseif ($field instanceof FilePickerField) {
                     $settings = $field->uploads();
                     $field->fill($owner->content($input['language'] ?? null)->get($context)->value());
@@ -257,7 +257,7 @@ final class NativeContent extends RuntimeCommand
                         throw new \RuntimeException('Uploads disabled or picker capacity reached.');
                     }
                     $parent = isset($settings['parent']) ? $owner->query($settings['parent']) : $owner;
-                    $template = $settings['template'] ?? 'default';
+                    $template = $settings['blueprint'] ?? 'default';
                 } else {
                     throw new \InvalidArgumentException('uploadContext must name a file picker or file list.');
                 }
@@ -475,7 +475,7 @@ final class NativeContent extends RuntimeCommand
         return ['ok' => true, 'needsConfirm' => false, 'before' => $before, 'page' => $after, 'updatedUris' => array_values(array_unique([...$uris, $after['contentUri'], 'kirby://page/content/' . rawurlencode($page->id())]))];
     }
 
-    private static function storedUuid(File|Page $model): ?string
+    public static function storedUuid(File|Page $model): ?string
     {
         // Casting a lazy Kirby UUID without an ID generates and persists one.
         $id = $model->content('default')->get('uuid')->value();

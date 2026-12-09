@@ -131,6 +131,11 @@ final class RuntimeTools
                         'additionalProperties' => true,
                     ],
                     'language' => ['type' => ['string', 'null']],
+                    'languageCodes' => ['type' => 'array', 'items' => ['type' => 'string']],
+                    'defaultLanguage' => ['type' => ['string', 'null']],
+                    'hasTranslation' => ['type' => ['boolean', 'null']],
+                    'hasUnsavedChanges' => ['type' => 'boolean'],
+                    'pendingChanges' => ['type' => 'array', 'items' => ['type' => 'object']],
                     'keys' => [
                         'type' => 'array',
                         'items' => ['type' => 'string'],
@@ -425,10 +430,13 @@ final class RuntimeTools
         $runtime = new KirbyRuntimeContext($this->context);
         $projectRoot = $runtime->projectRoot();
         $host = $runtime->host();
-        $commandsRoot = $runtime->commandsRoot();
+        $inspection = $runtime->rootsInspection();
+        $defaultSiteRoot = rtrim($projectRoot, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR . 'site';
+        $commandsRoot = $inspection->roots->commandsRoot() ?? $defaultSiteRoot . DIRECTORY_SEPARATOR . 'commands';
 
         $mcpCommandsDir = rtrim($commandsRoot, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR . 'mcp';
-        $pluginRoot = $runtime->root('plugins', $projectRoot . '/site/plugins') . DIRECTORY_SEPARATOR . 'kirby-mcp';
+        $pluginsRoot = $inspection->roots->get('plugins') ?: $defaultSiteRoot . DIRECTORY_SEPARATOR . 'plugins';
+        $pluginRoot = rtrim($pluginsRoot, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR . 'kirby-mcp';
         $pluginMissing = array_values(array_filter(
             ['index.php', 'composer.json'],
             static fn (string $file): bool => !is_file($pluginRoot . DIRECTORY_SEPARATOR . $file)
@@ -480,6 +488,9 @@ final class RuntimeTools
             : ($installed === false
                 ? 'Runtime commands are not installed. Run kirby_runtime_install (or `kirby mcp:install` once installed).'
                 : 'Runtime commands or plugin adapter are partially installed. Run kirby_runtime_install (or `kirby mcp:update`) to install missing files.');
+        if ($inspection->cliResult->timedOut) {
+            $message = 'Kirby CLI roots discovery timed out. Checked the default paths only. ' . $message;
+        }
 
         return $this->maybeStructuredResult($context, [
             'projectRoot' => $projectRoot,
@@ -518,7 +529,7 @@ final class RuntimeTools
     #[McpTool(
         name: 'kirby_render_page',
         title: 'Render Page (CLI)',
-        description: 'Render a Kirby page by id or uuid via the installed `kirby mcp:render` CLI command and return structured JSON (HTML + errors). Requires `kirby_runtime_install` first.',
+        description: 'Render a Kirby page by ID or UUID in an optional configured `language` (e.g. `de`). Returns the rendered representation, effective language and a Panel preview link when available. Requires the installed `kirby mcp:render` command.',
         annotations: new ToolAnnotations(
             title: 'Render Page (CLI)',
             readOnlyHint: true,
@@ -531,6 +542,7 @@ final class RuntimeTools
         int $maxChars = 20000,
         bool $noCache = false,
         bool $debug = false,
+        ?string $language = null,
         ?RequestContext $context = null,
     ): array|CallToolResult {
         $traceId = McpDumpContext::generateTraceId();
@@ -547,6 +559,10 @@ final class RuntimeTools
 
         $args[] = '--type=' . $contentType;
         $args[] = '--max=' . max(0, $maxChars);
+
+        if ($language !== null) {
+            $args[] = '--language=' . $language;
+        }
 
         if ($noCache === true) {
             $args[] = '--no-cache';
@@ -842,7 +858,7 @@ final class RuntimeTools
     #[McpTool(
         name: 'kirby_read_site_content',
         title: 'Read Site Content',
-        description: 'Read the site’s content (current version) via the installed `kirby mcp:site:content` CLI command. Requires kirby_runtime_install first. Resource: `kirby://site/content`.',
+        description: 'Read saved site fields, configured languages and saved translation presence. pendingChanges describes the site itself in the requested language, or across all languages if omitted. Use kirby_find_pages and kirby_find_files for other models. Resource: `kirby://site/content`.',
         annotations: new ToolAnnotations(
             title: 'Read Site Content',
             readOnlyHint: true,

@@ -27,7 +27,7 @@ These tutorials describe vendor-documented setup and Kirby MCP's server contract
 ## Prepare a local project
 
 1. Use a Composer-based Kirby 6 project with PHP 8.3+ and an executable PHP CLI. Check `php --version` and `composer --version` in the environment where your client will run.
-2. Make a backup or work on a development copy. The verified CMS baseline is **Kirby 6.0.0-beta.1**; Kirby MCP's stable package does not make the CMS beta production-ready. See the [README's version guidance](../../README.md#quickstart). Kirby 5 requires the older `^1.15` package line, not these version-6 instructions.
+2. Run `composer show getkirby/cms` to check the installed version. The verified stable CMS baseline is **6.0.0**. If you have Kirby 5, use the older MCP `^1.15` line or [migrate a development copy](../../kb/scenarios/83-migrate-kirby-5-to-6.md) first.
 3. From the directory containing the project's `composer.json`, run:
 
    ```bash
@@ -39,6 +39,8 @@ These tutorials describe vendor-documented setup and Kirby MCP's server contract
 5. Follow your client's tutorial. The client launches the stdio process when needed. Do not start an HTTP listener for this path.
 
 Local stdio is trusted access to the project, not a Kirby-user permission boundary. Your coding client may also have filesystem or shell tools outside MCP's controls.
+
+If you use MCP only for development, exclude its generated files when deploying with `composer install --no-dev`. If you already deploy a copy of the plugin adapter, [refresh it locally](#keep-installations-current) before redeploying. The updated adapter leaves Kirby running without MCP when Composer omits the package. To serve MCP from the deployed site, follow the [remote installation guide](remote.md) and install the package as a production dependency.
 
 ### Paths and operating systems
 

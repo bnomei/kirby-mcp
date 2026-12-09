@@ -5,11 +5,11 @@ description: Deploys a Kirby site and keeps Panel content, accounts and the lice
 
 # Kirby Deployment
 
-Use Kirby 6 conventions for new work. The roots below are the same in Kirby 5 and 6; custom roots in `index.php` move them, so resolve them before writing any exclude rule or sync command.
+Use Kirby 6 conventions. Keep code deployment separate from live content and persistent state. Resolve the local and server paths independently before preparing a transfer or configuring a release.
 
 ## Quick start
 
-- Resolve the roots, decide where content is edited, then follow the host's reference file.
+- Resolve the target and the roots, decide where content is edited, then follow the host's reference file. Stop before a write if the target, protected paths or rollback are uncertain.
 
 ## KB entry points
 
@@ -20,31 +20,31 @@ Use Kirby 6 conventions for new work. The roots below are the same in Kirby 5 an
 
 ## Required inputs
 
-- The host: ask when the user has not named it, or help choose one (see "No host yet").
+- The host, exact environment or SSH destination and project path, and any branch or hook that can deploy to it. If there is no host, see "No host yet".
 - Where editors change content: locally and committed, or in the Panel on the server.
-- Whether the server already has Panel users, a license or content that must survive.
+- Whether the server already has content, accounts, a license, private configuration or other writable state that must survive.
 
-## What never travels with the code
+## Keep persistent state out of code releases
 
-Resolve each path with `kirby:kirby_roots`; custom roots in `index.php` move them.
+Use `kirby:kirby_roots` for the inspected project. It does not establish the remote paths; verify the target's actual roots and document roots separately. Custom roots can move any of these paths.
 
-None of them belongs in git, except `content` when nobody edits in the Panel on the server. `_changes` folders hold unsaved Panel edits.
+| Root       | Plainkit, Starterkit   | Composerkit                         | Treatment                                                      |
+| ---------- | ---------------------- | ----------------------------------- | -------------------------------------------------------------- |
+| `content`  | `content/`             | `data/storage/content/`             | Protect when edited live; ship only reviewed Git-owned content |
+| `_changes` | `content/**/_changes/` | `data/storage/content/**/_changes/` | Preserve live copies; exclude from code and normal sync        |
+| `media`    | `media/`               | `public/media/`                     | Exclude; Kirby regenerates it                                  |
+| `accounts` | `site/accounts/`       | `data/storage/accounts/`            | Protect; provision separately                                  |
+| `sessions` | `site/sessions/`       | `data/runtime/sessions/`            | Protect; never content-sync                                    |
+| `cache`    | `site/cache/`          | `data/runtime/cache/`               | Exclude; clear only the page cache after deploy                |
+| `license`  | `site/config/.license` | `data/storage/.license`             | Protect; provision separately                                  |
 
-| Root       | Plainkit, Starterkit   | Composerkit                         | Deployment             | Sync            |
-| ---------- | ---------------------- | ----------------------------------- | ---------------------- | --------------- |
-| `content`  | `content/`             | `data/storage/content/`             | Exclude if edited live | Pull, then push |
-| `_changes` | `content/**/_changes/` | `data/storage/content/**/_changes/` | Follows `content`      | Exclude         |
-| `media`    | `media/`               | `public/media/`                     | Exclude                | Never           |
-| `accounts` | `site/accounts/`       | `data/storage/accounts/`            | Exclude                | Seed once       |
-| `sessions` | `site/sessions/`       | `data/runtime/sessions/`            | Exclude                | Never           |
-| `cache`    | `site/cache/`          | `data/runtime/cache/`               | Empty after            | Never           |
-| `license`  | `site/config/.license` | `data/storage/.license`             | Exclude                | Copy once       |
+Also protect server-only config, secrets (including `.env`), plugin data, and `.kirby-mcp/` when using remote MCP. Its OAuth state is private and must survive deployments. Keep credentials and live snapshots out of Git, release packages, and command output. Build and inspect a release from approved inputs; a `.gitignore` entry does not exclude files from a filesystem upload.
 
-A deployment that replaces the whole folder deletes every path above that it does not exclude. Users created in the Panel, an activated license and content edited on the server are then gone.
+On an existing target, obtain a private, restorable backup of state the operation could overwrite or delete. Confirm what the backup covers and how to restore it. Verify preservation rules before enabling any trigger that can deploy, and check the effective settings before each replacing deployment.
 
 ## Host reference
 
-Load `references/hosts/<host>.md` when it exists, otherwise `references/generic.md`. Load only that one.
+Load the matching `references/hosts/<host>.md` when it exists. Read [the generic reference](references/generic.md) for other hosts and for shared rsync, SFTP and release-based procedures.
 
 ### No host yet
 
@@ -56,17 +56,18 @@ When the user asks where to host, read only the `## Fits` and `## Trade-offs` se
 ## Per-domain config
 
 - Keep shared options in `site/config/config.php`; put server-only options in `site/config/config.<domain>.php`, which Kirby loads on that domain only.
-- Turn `debug` off on public servers. Keep secrets out of git: read them from server environment variables.
-- Kirby refuses to install the Panel on a public server. Set `'panel' => ['install' => true]` in the server's config file, create the first user, then remove the option.
+- Turn `debug` off on public servers. Read secrets from server environment variables without printing their values.
+- Keep private directories and dotfiles outside all document roots or explicitly deny direct web access. Verify those denials for every mapped domain before opening the site to the public. Follow [Kirby's web-server rules](https://getkirby.com/docs/guide/quickstart#web-server-configuration); nginx and Caddy ignore `.htaccess`.
+- Create the initial administrator privately. If using `panel.install`, restrict HTTP access to the entire setup site first, let the owner create the account, then turn installation off and verify it is disabled before removing the restriction. Never enable the installer on an unrestricted host.
 
 ## Content sync
 
-- Pull before push: the server holds the newest Panel edits. Use a dry run first.
-- Sync `content/` alone; exclude `_changes` and `.lock`. Never sync `media/`, `site/cache/` or `site/sessions/`.
+- Pull live content into a new private snapshot, not over the working copy. Preserve the local source and reconcile differences in a separate transfer tree. Stop on unresolved conflicts.
+- For a push, pause Panel and background writes before taking the final server snapshot. Keep them paused through reconciliation, the exact dry run, approval, transfer and verification. If writes cannot be paused or the target changes, stop and prepare a fresh plan.
+- Transfer only the agreed files under the resolved content root. Exclude `_changes` and `.lock` from normal sync, but keep unsaved edits in the private recovery backup. Do not mirror or delete by default. A requested delete needs its own recovery backup and an approved preview that includes the exact deletions.
 - Uploads travel with `content/`: Kirby stores each original file next to its page's text file, e.g. `content/blog/post/photo.jpg` with its metadata in `photo.jpg.txt`.
 - `media/` holds only thumbs and public copies, regenerated on each server: its folder names hash the server's content path, so a synced copy is never used.
-- Never sync with delete from local to server without a backup; it removes pages created in the Panel.
-- Push `site/accounts/` only to seed a new server; afterwards accounts belong to the server.
+- Migrate accounts and the license only as a separate approved operation to the confirmed destination. Never overwrite an existing account store with development accounts.
 
 ## Cache after a deployment
 
@@ -83,10 +84,8 @@ When the user asks where to host, read only the `## Fits` and `## Trade-offs` se
 
 ## Workflow
 
-1. Call `kirby:kirby_init`, then `kirby:kirby_roots` to resolve `content`, `media`, `accounts`, `sessions`, `cache` and `license`.
-2. Read `kirby://config/debug` and `kirby://config/cache` (both need `kirby:kirby_runtime_install` first); list the `site/config/config.*.php` files.
-3. Load the host's reference.
-4. Check `.gitignore` and the host's deployment excludes against the table above, for the resolved paths.
-5. Show the dry run and wait for the user's yes before the first real deployment, any sync with delete, and any push to the server.
-6. Deploy the code. Sync content only when asked, or push it once on a first deployment; pull before every later push.
-7. Empty the page cache on the server, then verify the site and a Panel login.
+1. Call `kirby:kirby_init` and `kirby:kirby_roots` for the local project. Read `kirby://config/debug` and `kirby://config/cache` when the runtime is installed. Verify the target, effective roots, document roots and host deployment settings without dumping secrets.
+2. Prepare the release or reconciled content transfer and identify the protected data, backup and rollback. Keep automatic deployments disabled during initial configuration on existing environments.
+3. Show the exact destination and itemized dry run, including any overwrites and deletions. If the platform cannot dry-run a release, show the reviewed commit and file list, effective preservation rules and expected changes. Get approval before deploying, enabling triggers, modifying live configuration or transferring into an existing tree. Any change to the approved scope, target or operation requires a new preview and approval.
+4. Execute the approved operation. Sync content only if separately requested and approved; code deployment alone does not authorize a content push.
+5. Clear the resolved server page cache after a code deploy. Verify the site, existing content, private-path blocks and a Panel login before resuming editor writes or removing setup restrictions.

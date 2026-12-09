@@ -4,6 +4,8 @@
 
 In multi-language setups, prevent fallback-to-default-language pages from showing up by filtering for existing translations.
 
+For an editor's queue of missing or in-progress translations rather than a frontend collection, see `kirby://kb/scenarios/85-editorial-attention`.
+
 ## Inputs to ask for
 
 - Which collection needs filtering (menus, listings, search results)

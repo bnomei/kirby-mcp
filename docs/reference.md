@@ -8,6 +8,8 @@ Use `kirby_tool_suggest` or `kirby://tools` to find the next operation. Run `kir
 
 ### Orient and inspect a project
 
+In project mode `kirby_init` checks for **core security fixes** with the local `mcp:core-security` runtime command. Kirby reads its `updates` cache and, on a miss, requests [the official feed](https://getkirby.com/security.json); it normally caches the feed for three days. Calling init again uses the same cache, not a forced refresh. Set `updates.kirby` to `false` to opt out. A missing wrapper, unsupported runtime or unavailable feed is **not checked**. No plugin lookup, background poll or automatic upgrade runs.
+
 | Tool                      | Purpose                                                                             |
 | ------------------------- | ----------------------------------------------------------------------------------- |
 | `kirby_init`              | Session guidance and project audit; global mode returns reference guidance instead. |
@@ -57,7 +59,14 @@ Lifecycle tools preview by default and require `confirm: true` to write. Creatio
 
 Creation is a model-level API: it enforces native page creation permissions, not a Panel page-list field's `create`, template selection or capacity settings. Grant `content.pages.create` only to agents allowed this direct creation access. Deletion is not transactional if a native hook or filesystem operation fails midway.
 
-Searches omit `parent` for the whole site including drafts. Use `{ "type": "site" }` for top-level pages/site attachments or `{ "type": "page", "id": "…" }` for direct children/attachments; `recursive: true` includes descendants. Filters combine with AND: `template`, `status` (pages), `type` (files), `language`, and plain-text `query`. Files also accept `missingField`, matching only blueprint-declared metadata with an empty effective value. Language defaults to the site's default with normal Kirby fallback. Text search uses the project's Kirby search component over content metadata, not binary file contents. Results contain `items`, `total`, and `nextCursor`; repeat filters with the cursor, with `limit` 1–100 (default 20). Pagination is not a snapshot of concurrent edits. These tools do not require arbitrary query execution.
+For `kirby_find_pages` and `kirby_find_files`, omit `parent` to search the whole site including drafts. Use `{ "type": "site" }` for top-level pages/site attachments or `{ "type": "page", "id": "…" }` for direct children/attachments; `recursive: true` includes descendants. Filters combine with AND: `template`, `status` (pages), `type` (files), and plain-text `query`. Files also accept `missingField`, matching only blueprint-declared metadata with an empty effective value. Text and field checks use the selected `language` (site default if omitted), with normal Kirby fallback. Text search uses the project's Kirby search component over content metadata, not binary file contents.
+
+Both searches accept two optional boolean filters. Set a filter to `false` to find absence, `true` to find presence, or omit it for either:
+
+- `hasTranslation` checks whether Kirby's latest translation exists in the selected language. A title or caption inherited from the default language does not count, and an existing translation need not have every field filled. For the default language, Kirby's native storage can consider the page or file itself sufficient. This filter is rejected on single-language sites.
+- `hasUnsavedChanges` checks for a native `changes` version in the selected language, or **any language** if omitted. With `true`, each matching model includes `pendingChanges` entries for the matching languages: stored field names that differ, saved translation presence, modification time, whether another account currently locks the model, and an available Panel review link. This is not draft status. `missingField` checks the pending version for the selected language when it exists, otherwise the saved version. See the [editorial survey](../kb/scenarios/85-editorial-attention.md) for example calls.
+
+For example, `kirby_find_pages` with `{ "language": "de", "hasTranslation": false, "hasUnsavedChanges": true }` finds permitted pages with German edits but no saved German translation. Results contain `items`, `total`, and `nextCursor`; repeat filters with the cursor, with `limit` 1–100 (default 20). Pagination is not a snapshot of concurrent edits. These tools do not require arbitrary query execution.
 
 ### Research Kirby
 
@@ -79,6 +88,8 @@ These tools plus `kirby_init` form the smaller [global profile](global-reference
 | `kirby_query_dot`       | Evaluate Kirby query-language strings; enabled by default but confirmation-gated. |
 | `kirby_eval`            | Execute PHP in Kirby runtime; disabled by default and confirmation-gated.         |
 | `kirby_run_cli_command` | Execute an allowlisted Kirby CLI command; writes require `allowWrite=true`.       |
+
+`kirby_render_page` accepts a configured `language` code, e.g. `{"id":"about","language":"de"}`. It returns the effective `language` (`null` on single-language sites), localized `page.url` and, when available, `page.panelPreviewUrl` for the latest saved page. Panel links require ordinary Panel access and an absolute site URL; configure Kirby's `url` option when the CLI cannot determine the origin. The same argument works over stdio and HTTP: `X-Language` is for Kirby Panel/API requests; `Accept-Language` can inform frontend route detection, but neither selects a CLI tool's render language. `kirby_read_site_content` also returns `languageCodes`, `defaultLanguage`, saved translation presence and the site's own pending edits (any language when omitted).
 
 For dot queries, UUID contexts resolve through Kirby's UUID API. Unknown field methods error; use bracket/member access for unusual names. Kirby TXT decoding normalizes dashes to underscores. Query/eval and generic CLI execution are trusted execution, not a restricted content API. See [configuration](configuration.md#project-options) and [dump storage](configuration.md#dump-storage-and-redaction).
 
@@ -170,29 +181,30 @@ Successful `kirby_update_*_content` writes emit `notifications/resources/updated
 
 Bundled skills are installed at `vendor/bnomei/kirby-mcp/skills`; copy them to your agent's local skills directory using the [README client instructions](../README.md). Skills guide work; they do not grant tool permissions.
 
-| Skill                               | Task                                                                                     |
-| ----------------------------------- | ---------------------------------------------------------------------------------------- |
-| `kirby-project-tour`                | Inventory roots, blueprints and plugins; recommend next steps.                           |
-| `kirby-content-migration`           | Plan safe content migrations using reads, updates and schemas.                           |
-| `kirby-scaffold-page-type`          | Create a blueprint, template and optional controller/model using project conventions.    |
-| `kirby-routing-and-representations` | Routes, redirects and JSON/XML/RSS representations.                                      |
-| `kirby-collections-and-navigation`  | Listings, pagination, search, filtering, sorting, grouping and menus.                    |
-| `kirby-panel-and-blueprints`        | Panel UX, blueprint design, `extends`, custom areas/fields/sections.                     |
-| `kirby-plugin-development`          | Hooks/extensions, KirbyTags, blocks and reusable plugin code.                            |
-| `kirby-headless-api`                | Kirby API, KQL and JSON representations.                                                 |
-| `kirby-i18n-workflows`              | Languages, translation keys, localized labels and import/export.                         |
-| `kirby-security-and-auth`           | Login, roles, permissions, access restrictions and protected downloads.                  |
-| `kirby-performance-and-media`       | Caches, CDN/media routing, responsive images and lazy loading.                           |
-| `kirby-debugging-and-tracing`       | Render reproduction, `mcp_dump()` tracing and code-path discovery.                       |
-| `kirby-ide-support`                 | Helper freshness and focused PHPDoc/type-hint improvements.                              |
-| `kirby-upgrade-and-maintenance`     | Composer audit, plugin checks and upgrade verification.                                  |
-| `kirby-forms-and-frontend-actions`  | Forms, uploads, email and validated frontend page creation.                              |
-| `kirby-deployment`                  | Deploy code, sync content and keep accounts, license and Panel edits across deployments. |
+| Skill                               | Task                                                                                                                                            |
+| ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `kirby-project-tour`                | Inventory roots, blueprints and plugins; recommend next steps.                                                                                  |
+| `kirby-content-migration`           | Plan safe content migrations using reads, updates and schemas.                                                                                  |
+| `kirby-scaffold-page-type`          | Create a blueprint, template and optional controller/model using project conventions.                                                           |
+| `kirby-routing-and-representations` | Routes, redirects and JSON/XML/RSS representations.                                                                                             |
+| `kirby-collections-and-navigation`  | Listings, pagination, search, filtering, sorting, grouping and menus.                                                                           |
+| `kirby-panel-and-blueprints`        | Panel UX, blueprint design, `extends`, custom areas/fields/sections.                                                                            |
+| `kirby-plugin-development`          | Hooks/extensions, KirbyTags, blocks and reusable plugin code.                                                                                   |
+| `kirby-headless-api`                | Kirby API, KQL and JSON representations.                                                                                                        |
+| `kirby-i18n-workflows`              | Languages, translation keys, localized labels and import/export.                                                                                |
+| `surveying-kirby-content`           | [Editorial review queue](../kb/scenarios/85-editorial-attention.md): pending edits, locks, drafts, translations and missing image descriptions. |
+| `kirby-security-and-auth`           | Login, roles, permissions, access restrictions and protected downloads.                                                                         |
+| `kirby-performance-and-media`       | Caches, CDN/media routing, responsive images and lazy loading.                                                                                  |
+| `kirby-debugging-and-tracing`       | Render reproduction, `mcp_dump()` tracing and code-path discovery.                                                                              |
+| `kirby-ide-support`                 | Helper freshness and focused PHPDoc/type-hint improvements.                                                                                     |
+| `kirby-upgrade-and-maintenance`     | Composer audit, plugin checks and upgrade verification.                                                                                         |
+| `kirby-forms-and-frontend-actions`  | Forms, uploads, email and validated frontend page creation.                                                                                     |
+| `kirby-deployment`                  | Deploy Kirby, reconcile content and preserve live state across releases.                                                                        |
 
 ## Compatibility and reference limits
 
-MCP 6.x requires PHP 8.3+ and Kirby 6 for runtime operations. The verified CMS baseline is **6.0.0-beta.3**; a stable MCP release does not certify the CMS beta for production. Install the CMS separately with explicit beta opt-in. Kirby 7+ is unsupported; use MCP 1.x for Kirby 5. Projectless reference access does not require CMS.
+MCP 6.x requires PHP 8.3+ and Kirby 6 for runtime operations. The verified stable CMS, Starterkit and Plainkit baseline is **6.0.0**. Install Kirby separately; see the [quickstart](../README.md#quickstart). Kirby 7+ is unsupported; use MCP `^1.15` for Kirby 5. Projectless reference access does not require the CMS.
 
-Upstream Starterkit beta.1 has a Linux/case-sensitive-filesystem issue: Site Panel requests `js/Sortable.min.js` but the kit ships `js/sortable.min.js`, causing a dynamic-import 404. The Composer CMS package has the correct uppercase filename. This is an upstream kit asset issue, not an MCP activity-indicator requirement.
+Historical note: Starterkit 6.0.0-beta.1 had a case-sensitive `Sortable.min.js` import mismatch. The [6.0.0 Starterkit](https://github.com/getkirby/starterkit/tree/6.0.0/kirby/panel/dist/js) imports and ships lowercase `sortable.min.js`; no file rename is needed.
 
 Online docs and marketplace availability depend on upstream services; a catalog entry does not prove every upstream URL or Kirby 6 plugin listing exists. Bundled implementation recipes are not certified third-party builds. Review compatibility in your project, including external dependencies and authentication integrations; see [remote integration limits](remote.md#troubleshoot-http).

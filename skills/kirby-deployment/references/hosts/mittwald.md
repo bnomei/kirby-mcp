@@ -39,16 +39,22 @@ brew tap mittwald/cli && brew trust --formula mittwald/cli/mw && brew install mw
 
 ## Deploy
 
-- **rsync or git:** follow `generic.md`, then run `composer install --no-dev` over `mw app ssh <app-id>`.
-- **Deployer:** `composer require --dev mittwald/deployer-recipes`, call `mittwald_app('<app-id>')` in `deploy.php` with `public_path` set (`public` for the Composerkit), and run `dep deploy` with `MITTWALD_API_TOKEN` set. Declare the Kirby paths from SKILL.md as shared folders, as in `generic.md`.
+- **rsync or git:** follow `generic.md`. Build production dependencies in the staged release or over `mw app ssh <app-id>` in a private release directory before cutover.
 - Empty the page cache over `mw app ssh <app-id>` as in `generic.md`.
+
+### Deployer
+
+1. Install `mittwald/deployer-recipes` as a development dependency and call `mittwald_app('<app-id>')` in `deploy.php`. Set `public_path` to `public` for Composerkit; the recipe sets the document root to `/current/public` in that case and can change the domain mapping during setup.
+2. Before the first `dep deploy`, configure `shared_dirs` with the resolved persistent Kirby directories from SKILL.md, relative to the release. Put the license in `shared_files`, not `shared_dirs`: `site/config/.license` for Plainkit and Starterkit or `data/storage/.license` for Composerkit. If an ancestor is already in `shared_dirs`, it covers the license; do not also link that file separately. https://deployer.org/docs/7.x/recipe/deploy/shared
+3. For an existing site, include the document root and domain changes, private snapshots, and seeding in the approved plan. Pause live writers and seed `<deploy_path>/shared/` from the existing site's state before the first deploy. Deployer seeds missing shared paths from the new release, not the previous live tree. Keep private data outside HTTP access. Grant the deployment and PHP identities only the access they need; keep snapshots and rollback copies private too.
+4. Run the approved `dep deploy` with `MITTWALD_API_TOKEN` supplied through the environment. Verify the new release reads the seeded data before resuming writers.
 
 ## Content
 
-`mw app download` and `mw app upload` wrap rsync and take `--remote-sub-directory`, `--exclude` and `--dry-run`. Mittwald calls `upload` a development tool, not a deployment.
+`mw app download` and `mw app upload` wrap rsync and take `--remote-sub-directory`, `--exclude` and `--dry-run`. Mittwald calls `upload` a development tool, not a deployment. Resolve the actual content path first; with Deployer it may be under `shared/`. Preview the pull into a private snapshot directory outside the checkout. This example is for a flat-kit app without Deployer:
 
 ```sh
-mw app download <app-id> --remote-sub-directory=content --target ./content \
+mw app download "${app_id:?}" --remote-sub-directory=content --target "${snapshot_dir:?}" \
   --exclude _changes --exclude .lock --dry-run
 ```
 

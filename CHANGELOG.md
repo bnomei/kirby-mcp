@@ -5,6 +5,28 @@ The format is based on Keep a Changelog and this project adheres to Semantic Ver
 
 ## [Unreleased]
 
+## [6.7.1] - 2026-12-09
+
+- Keep Kirby sites bootable when `composer install --no-dev` omits the MCP library and the copied plugin adapter is still present. After upgrading locally, run `vendor/bin/kirby-mcp update` before redeploying an existing adapter ([#16](https://github.com/bnomei/kirby-mcp/issues/16)).
+- Make `kirby_runtime_status` discover the commands and plugin paths in one Kirby CLI call. If discovery times out, status reports that it checked only the default paths. Set `cli.rootsTimeoutSeconds` to shorten the default 30-second wait ([#18](https://github.com/bnomei/kirby-mcp/issues/18)).
+
+## [6.7.0] - 2026-12-09
+
+- Require Kirby CLI `^2.1` so Composer can install Kirby MCP alongside Kirby Janitor 6 ([#19](https://github.com/bnomei/kirby-mcp/issues/19)). The upgrade also requires Guzzle `^8.6` and Guzzle PSR-7 `^3.6`. Update any direct constraints that still pin the older major versions.
+- Keep the existing PHP 8.3+ and Kirby CMS 6 requirements, and leave the MCP PHP SDK at `0.10.0`.
+
+## [6.6.0] - 2026-11-29
+
+- Refresh the bundled knowledge base from the Kirby 6 changelog, covering list and picker blueprints, Panel requests, authentication, content storage, and HTTP content negotiation. Keep Kirby 5 compatibility notes in the migration guides.
+- Add a read-only editorial survey for pending edits and locks, missing translations, images without alt text, and unpublished drafts. Render saved pages and open Panel previews in the requested language.
+- Flag known Kirby core security fixes at project initialization using the Panel’s cached update feed. No plugin scan or automatic update runs. Refresh installed runtime commands with `vendor/bin/kirby-mcp update` after upgrading.
+
+## [6.5.0] - 2026-11-25
+
+- Require Kirby 6.0.0 or newer within major 6 for runtime operations. Test against the released Starterkit and Plainkit matching the Composer lock instead of replacing their bundled core.
+- Use the configured file blueprint for picker and list uploads on Kirby 6.0.0, preserving upload restrictions, metadata and image conversion.
+- Update the installation and Panel development guides for stable Kirby 6, and add a repeatable Chromium check for the Panel activity indicator.
+
 ## [6.4.0] - 2026-11-10
 
 - Upgrade to MCP PHP SDK v0.10.0 and migrate its server/schema namespaces. Preserve PHP 8.3+, Kirby 6, both protocol eras, explicit HTTP sessions and the existing tool/resource surface.

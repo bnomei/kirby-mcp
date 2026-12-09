@@ -5,13 +5,17 @@ declare(strict_types=1);
 namespace Bnomei\KirbyMcp\Mcp\Tools;
 
 use Bnomei\KirbyMcp\Cli\KirbyCliRunner;
+use Bnomei\KirbyMcp\Cli\McpMarkedJsonExtractor;
 use Bnomei\KirbyMcp\Mcp\Attributes\McpToolIndex;
 use Bnomei\KirbyMcp\Mcp\McpLog;
 use Bnomei\KirbyMcp\Mcp\ProjectContext;
 use Bnomei\KirbyMcp\Mcp\ServerProfile;
 use Bnomei\KirbyMcp\Mcp\SessionState;
+use Bnomei\KirbyMcp\Mcp\Support\KirbyRuntimeContext;
+use Bnomei\KirbyMcp\Mcp\Support\RuntimeCommands;
 use Bnomei\KirbyMcp\Project\ComposerInspector;
 use Bnomei\KirbyMcp\Project\EnvironmentDetector;
+use Bnomei\KirbyMcp\Project\RuntimeCompatibility;
 use Mcp\Server\Capability\Attribute\McpTool;
 use Mcp\Server\Exception\ToolCallException;
 use Mcp\Schema\ToolAnnotations;
@@ -60,7 +64,7 @@ final class SessionTools
         annotations: new ToolAnnotations(
             title: 'Kirby Init',
             readOnlyHint: true,
-            openWorldHint: false,
+            openWorldHint: true,
         ),
     )]
     public function init(?RequestContext $context = null): string
@@ -133,10 +137,14 @@ TEXT;
 
             $kirbyVersionError = null;
             $kirbyVersion = null;
+            $coreSecurity = ['status' => 'unavailable'];
             try {
-                $cliResult = (new KirbyCliRunner())->run(
+                $cli = new KirbyCliRunner();
+                $env = (new KirbyRuntimeContext($this->context))->env();
+                $cliResult = $cli->run(
                     projectRoot: $projectRoot,
                     args: ['version'],
+                    env: $env,
                     timeoutSeconds: 30,
                 );
                 $kirbyVersion = trim($cliResult->stdout);
@@ -145,6 +153,8 @@ TEXT;
                 }
                 if ($cliResult->exitCode !== 0) {
                     $kirbyVersionError = trim($cliResult->stderr) !== '' ? trim($cliResult->stderr) : 'Kirby CLI returned a non-zero exit code.';
+                } elseif (preg_match('/\b(\d+\.\d+\.\d+(?:-[a-zA-Z0-9.-]+)?)\b/', $kirbyVersion ?? '', $matches) && RuntimeCompatibility::supports($matches[1])) {
+                    $coreSecurity = $this->coreSecurity($cli, $projectRoot, $env);
                 }
             } catch (\Throwable $exception) {
                 $kirbyVersionError = $exception->getMessage();
@@ -154,6 +164,7 @@ TEXT;
                 'projectRoot' => $projectRoot,
                 'phpVersion' => PHP_VERSION,
                 'kirbyVersion' => $kirbyVersion,
+                'coreSecurity' => $coreSecurity,
                 'environment' => $environment->toArray(),
                 'composer' => $composerAudit->toArray(),
             ];
@@ -171,6 +182,9 @@ TEXT;
             };
 
             $markdown = $instructions
+                . (in_array($coreSecurity['status'], ['security-update', 'security-upgrade'], true)
+                    ? "\n\n## Attention: Kirby core security fix\nFlag the installed version. Suggest Kirby's `recommended` version if given, otherwise say the feed did not name a target. Do not install updates."
+                    : '')
                 . "\n\n## Project Root\n"
                 . '`' . $projectRoot . '`'
                 . "\n\n## Environment\n```json\n"
@@ -212,6 +226,27 @@ TEXT;
             ]);
             throw new ToolCallException($exception->getMessage());
         }
+    }
+
+    /**
+     * @param array<string, string> $env
+     * @return array<string, mixed>
+     */
+    private function coreSecurity(KirbyCliRunner $cli, string $projectRoot, array $env): array
+    {
+        try {
+            $result = $cli->run($projectRoot, [RuntimeCommands::CORE_SECURITY], $env, timeoutSeconds: 10);
+            if ($result->exitCode === 0) {
+                $payload = McpMarkedJsonExtractor::extract($result->stdout);
+                if (($payload['ok'] ?? false) && isset($payload['coreSecurity']['status'])) {
+                    return $payload['coreSecurity'];
+                }
+            }
+        } catch (\Throwable) {
+            // A failed runtime check must not block project initialization.
+        }
+
+        return ['status' => 'unavailable'];
     }
 
     private function globalReferenceInit(): string

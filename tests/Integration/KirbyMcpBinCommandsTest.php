@@ -3,7 +3,40 @@
 declare(strict_types=1);
 
 use Bnomei\KirbyMcp\Cli\McpMarkedJsonExtractor;
+use Bnomei\KirbyMcp\Install\RuntimeCommandsInstaller;
+use Kirby\Filesystem\Dir;
 use Symfony\Component\Process\Process;
+
+it('serves a Kirby request with the copied adapter but without the MCP library', function (): void {
+    $root = sys_get_temp_dir() . '/kirby-mcp-no-dev-' . bin2hex(random_bytes(8));
+
+    try {
+        $install = (new RuntimeCommandsInstaller())->install(
+            projectRoot: $root,
+            commandsRootOverride: $root . '/site/commands',
+            pluginsRootOverride: $root . '/site/plugins',
+        );
+        expect($install->plugin->installed)->toContain('index.php');
+
+        $probe = <<<'PHP'
+require $argv[1];
+$app = new Kirby\Cms\App([
+    'roots' => ['index' => getcwd()],
+    'urls' => ['index' => 'http://example.test'],
+    'routes' => [['pattern' => 'health', 'action' => fn () => 'kirby-ok']],
+]);
+$response = $app->render('health', 'GET');
+echo json_encode([$response->code(), $response->body(), isset($app->plugins()['bnomei/kirby-mcp'])]);
+PHP;
+        $process = new Process([PHP_BINARY, '-r', $probe, cmsPath() . '/kirby/bootstrap.php'], cwd: $root, timeout: 10);
+        $process->run();
+
+        expect($process->isSuccessful())->toBeTrue($process->getErrorOutput());
+        expect($process->getOutput())->toBe('[200,"kirby-ok",false]');
+    } finally {
+        Dir::remove($root);
+    }
+});
 
 it('supports vendor/bin-style install command', function (): void {
     $bin = realpath(__DIR__ . '/../../bin/kirby-mcp');

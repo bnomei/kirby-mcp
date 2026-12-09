@@ -13,6 +13,8 @@ const pages = await this.$helper.items('items/pages', ['page://a', 'page://b']);
 
 IDs here are placeholders; supply actual authorized model IDs. Calls in the same tick are batched and list results follow requested order. Handle missing/inaccessible models without deleting their stored references. `k-image-frame` accepts a file ID/UUID via `file`; use ratio/cover settings for previews. Its images load lazily by default; set `:lazy="false"` for immediately visible images.
 
+When a selected model no longer exists, the [model picker](https://github.com/getkirby/kirby/blob/6.0.0/src/Form/Field/ModelPickerField.php) keeps the stored ID in both form and storage values and returns a missing-item placeholder. Let the editor remove or replace it deliberately.
+
 `k-collection`/`k-items` selection events pass an array of selected IDs. Keep the parent's selected list as IDs; do not treat the payload as a single item object. `k-item` supports `selected` and `selectmode`.
 
 ## Components and presentation
@@ -30,6 +32,16 @@ IDs here are placeholders; supply actual authorized model IDs. Calls in the same
 
 Use `window.panelState`, `X-Panel` headers and unprefixed response keys for Panel state integrations. `$panel.urls.panel` gives the Panel URL. Throw backend exceptions for failures; do not bury errors in a nested state object. `panel.notification.error()` receives errors, and request-error dialogs can show structured details.
 
+Prefer `panel.get()`, `panel.post()` or `panel.request()` for Panel routes. They send the CSRF token; custom `fetch()` calls to dialogs, drawers, dropdowns, searches and request routes must include `X-CSRF: window.panel.system.csrf`. For third-party URLs use `panel.request(url, { external: true })` to omit Panel headers.
+
+Use `panel.act()` to handle `message`, `event`, `redirect` and `reload` in a response to a custom request:
+
+```js
+await window.panel.act(await window.panel.post('shop/sync'));
+```
+
+Dialog and drawer submit handlers can return `reload: false` in the response to skip reloading the view.
+
 Set an area definition to `false` to remove a core search, dialog, drawer, dropdown, request or view:
 
 ```php
@@ -44,15 +56,13 @@ Removing UI routes does not revoke underlying API permissions. Keep authorizatio
 
 Use controller `factory()`/`load()` for core route reuse. View-related behavior belongs on `ModelViewController` (`breadcrumb`, `buttons`, `prev`, `next`, `props`, `versions`, `load`), not Panel model adapters. UI namespaces are singular `Kirby\Panel\Ui\Button` and `FilePreview`; HTTP response classes live under `Kirby\Panel\Response`. `$kirby->panel()->areas()` returns an `Areas` collection, not an array.
 
-## Existing Kirby 5 plugins
+## List endpoints and plugin assets
 
-Replace `k-dropdown-content`, Fiber components/headers and bubble components with the names above. Replace `$helper.link.preview()` with model preview components or `$helper.items()`. The old global `pages/create` dialog is deprecated; use the `create` dialog belonging to a `pagelist` field.
+Use the `field` query parameter in blueprint API requests, `endpoints.field` for field endpoints and `field.loaded` for list loading events. Open the `create` dialog belonging to the `pagelist` field.
 
-Section APIs and components do not survive automatic blueprint conversion: use `field` rather than `section` in blueprint API queries, `endpoints.field`, and `field.loaded` for list loading events. Built-in section YAML still works; custom section code requires a field-class port.
+Plugin assets are separate modules/stylesheets at hashed per-plugin URLs. `Plugins::css()` and `js()` expose asset URLs. Top-level module variables are private to the plugin; share code with imports or explicit interfaces.
 
-Plugin assets are separate modules/stylesheets at hashed per-plugin URLs, not combined `media/plugins/index.js`/`index.css`. Top-level module variables are private to that plugin. Use supported imports or deliberate shared interfaces, not accidental global scope. `Plugins::css()`/`js()` expose asset URLs; do not call the removed `Plugins::url()`.
-
-Replace removed v3 CSS variables with current tokens, e.g. `--color-red-600`, `--panel-color-back`, `--color-text-dimmed`, `--text-sm`; use explicit spacing where obsolete numbered tokens were removed. Check overrides against actual DOM and styles.
+Use Panel CSS tokens such as `--color-red-600`, `--panel-color-back`, `--color-text-dimmed` and `--text-sm`. Check overrides against actual DOM and styles. For ports, see `kirby://kb/panel/compat-k5-k6-migration`.
 
 ## Sources
 

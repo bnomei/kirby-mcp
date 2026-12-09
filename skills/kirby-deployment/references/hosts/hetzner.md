@@ -14,7 +14,6 @@ Hetzner sells Cloud servers (self-managed VPS) and Webhosting (shared hosting, m
 - No Kirby guide from Hetzner.
 - Cloud: the server, PHP and the web server are the customer's to install, update and secure. A stopped server is billed until it is deleted. https://docs.hetzner.com/cloud/billing/faq/
 - Webhosting: SSH only in the L and XL packages, on port 222, without root. https://docs.hetzner.com/de/managed/administration-on-konsoleh/access-details/ssh/
-- Webhosting: the docs name no document root setting for the main domain, which the Composerkit needs (`public/`). Subdomains can point at any folder. https://docs.hetzner.com/managed/domain-and-dns/subdomain/
 
 ## Tools
 
@@ -23,25 +22,25 @@ Hetzner sells Cloud servers (self-managed VPS) and Webhosting (shared hosting, m
 
 ## Settings
 
-| Setting  | Cloud                                      | Webhosting                                                   |
-| -------- | ------------------------------------------ | ------------------------------------------------------------ |
-| Web root | Your web server's config                   | `public_html/`; subdomains can point at a folder below it    |
-| PHP      | Installed by you; the LAMP image ships one | konsoleH: Services, PHP Configuration; up to 8.5             |
-| SSH      | `root@<server-ip>`, key chosen at creation | L and XL only: `ssh -p 222`, main FTP user, no root          |
-| Mail     | Your own setup                             | Not covered in the docs read                                 |
-| Cron     | `crontab -e`                               | konsoleH Cron Job Manager; jobs using too many resources end |
-| SFTP     | Over SSH                                   | Port 22, all packages                                        |
+| Setting  | Cloud                                      | Webhosting                                                              |
+| -------- | ------------------------------------------ | ----------------------------------------------------------------------- |
+| Web root | Your web server's config                   | Default `public_html/`; change the document root per domain in konsoleH |
+| PHP      | Installed by you; the LAMP image ships one | konsoleH: Services, PHP Configuration; up to 8.5                        |
+| SSH      | `root@<server-ip>`, key chosen at creation | L and XL only: `ssh -p 222`, main FTP user, no root                     |
+| Mail     | Your own setup                             | Not covered in the docs read                                            |
+| Cron     | `crontab -e`                               | konsoleH Cron Job Manager; jobs using too many resources end            |
+| SFTP     | Over SSH                                   | Port 22, all packages                                                   |
 
 ## Deploy
 
 - **Cloud:** follow `generic.md`. The LAMP image ships Apache, MySQL, PHP and Certbot on Ubuntu 24.04, installed but not enabled; check its PHP version against Kirby's requirements.
 - **Webhosting with SSH (L, XL):** follow `generic.md`, with `-e 'ssh -p 222'` for rsync. The docs do not mention rsync or git, so check that they run.
-- **Webhosting without SSH (S, M):** upload over SFTP. Composer runs locally, and the page cache is emptied by deleting `site/cache/<domain>/pages` over SFTP.
-- **Composerkit on Webhosting:** point a subdomain at `public/`; the main domain has no documented setting.
+- **Composerkit on Webhosting:** use the main konsoleH login and the intended domain's overview → **Actions → Change document root** to point it at the project's `public/` directory as part of the approved plan. Before uploading private files, confirm that the private tree is outside every domain's effective document root, including the main domain, subdomains and any preview hostname. Pointing a subdomain at `public/` is not enough if the main domain still serves an ancestor such as `public_html/`. If you cannot confirm isolation, stop rather than uploading the project. https://docs.hetzner.com/managed/general/konsoleh-navigation/#domain-overview
+- **Webhosting without SSH (S, M):** run Composer locally and transfer only the reviewed release staged as in `generic.md`, never the checkout. Resolve the local and remote roots and keep protected paths, including `.kirby-mcp/`, out of the upload. Use SFTP to list and compare the intended destination files with the staged files, preview exact additions and overwrites manually, and keep private snapshots of source and target before an overwrite. Transfer only the approved files, without mirror or delete mode.
 
 ## Content
 
-Sync with rsync as in `generic.md`: on Cloud as is, on Webhosting L and XL with `-e 'ssh -p 222'`. Without SSH, download and upload `content/` over SFTP, excluding `_changes` and `.lock`.
+Sync with rsync as in `generic.md`: on Cloud as is, on Webhosting L and XL with `-e 'ssh -p 222'`. Without SSH, use SFTP at the confirmed content root: pull into a private snapshot outside the checkout, then reconcile into a separate upload source if a push is needed. Exclude `_changes` and `.lock`. Pause live writers through the final push, preview exact overwrites against the current destination, and apply only the approved list without deletions.
 
 ## Documentation
 

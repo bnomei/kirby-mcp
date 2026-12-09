@@ -13,7 +13,7 @@ Give your coding agent access to your Kirby project and the knowledge to work wi
 
 For Composer-based Kirby projects. **Kirby 6 · PHP 8.3+ · Composer**
 
-Version 6.4.0 integrates MCP PHP SDK v0.10.0. Reconnect existing HTTP sessions after upgrading; see the [transport compatibility notes](docs/remote.md#sessions-streaming-and-subscriptions).
+**Kirby MCP 6.5.0 supports stable Kirby CMS 6.0.0.** File-picker and file-list uploads now use the blueprint configured in the Panel. Sites on a Kirby 6 beta or release candidate must upgrade the CMS before updating MCP.
 
 [Capabilities](#capabilities) · [Knowledge base](#kirby-knowledge-built-in) · [Quickstart](#quickstart) · [Connect your agent](#connect-your-agent) · [Usage](#usage) · [Tools and resources](#tools-and-resources) · [Documentation](#documentation)
 
@@ -46,7 +46,11 @@ Use `kirby_search` to find a topic, or read documents through `kirby://kb` and `
 
 ## Quickstart
 
-From your Kirby project root:
+Start in a Composer-based **Kirby 6** project. The verified stable CMS release is **6.0.0**; MCP does not install the CMS for you. For a new site, use the [Starterkit](https://github.com/getkirby/starterkit/tree/6.0.0) or [Plainkit](https://github.com/getkirby/plainkit/tree/6.0.0). For an existing Kirby 5 site, use `bnomei/kirby-mcp:"^1.15"` or follow the [Kirby 6 migration checklist](kb/scenarios/83-migrate-kirby-5-to-6.md) on a backup first.
+
+Both 6.0.0 kit archives bundle Kirby 6, but their top-level `composer.json` still requests `getkirby/cms: ^5.2`. If starting from one of those tags, run `composer require getkirby/cms:"^6.0" --with-all-dependencies` before installing MCP. Confirm `composer show getkirby/cms` reports 6.x.
+
+From the project root:
 
 ```bash
 composer require --dev bnomei/kirby-mcp:"^6.0"
@@ -55,10 +59,9 @@ vendor/bin/kirby-mcp install
 
 Then [connect your agent](#connect-your-agent). Your MCP client starts the server; no separate running terminal is needed.
 
-> [!IMPORTANT]
-> The verified Kirby CMS baseline is **6.0.0-beta.3**. Kirby MCP's stable version does not make the CMS beta production-ready. Install Kirby separately and explicitly opt into its beta, for example with `composer require getkirby/cms:"6.0.0-beta.3" --with-all-dependencies` on a test copy before installing MCP. For **Kirby 5**, use `bnomei/kirby-mcp:"^1.15"` instead.
-
 The installer adds project-local runtime commands, a small Kirby plugin adapter, and `.kirby-mcp/mcp.json`. The MCP library stays in `vendor/`. [Maintenance](#maintenance) explains updates and removal.
+
+**Deploying without local development tools?** `composer install --no-dev` omits Kirby MCP when you install it with `--dev`. Keep the generated `site/commands/mcp/`, `site/plugins/kirby-mcp/`, and `.kirby-mcp/` paths out of local-only deployments. If you already track the adapter, run `vendor/bin/kirby-mcp update` after upgrading locally and deploy the refreshed copy. It skips registration when the library is absent.
 
 **Connecting a hosted site?** Follow the [remote installation tutorial](docs/install/remote.md) for production installation, HTTPS, OAuth, and a restricted Kirby account. Advanced authentication options remain in the [HTTP reference](docs/remote.md). **Want reference access without a project?** See [global reference mode](docs/global-reference.md).
 
@@ -117,6 +120,10 @@ Try one of these prompts in your connected agent:
 ```text
 Use Kirby MCP to give me a tour of this project's blueprints, templates, and plugins.
 ```
+
+Ask “What needs my attention?” with the bundled `surveying-kirby-content` skill. It finds pending edits and locks, unpublished drafts, missing translations and images that need an alt-text review. Ask “in German” to narrow the queue. Nothing is published. The [editorial survey guide](kb/scenarios/85-editorial-attention.md) has the same queries for clients without skills. To check a saved page, use `kirby_render_page` with `language: "de"`.
+
+Project initialization also flags **Kirby core security fixes**, using the Panel's cached update feed and respecting `updates.kirby: false`. It suggests the fixed version without installing it or checking plugins.
 
 ```text
 Use Kirby MCP to plan a contact form using this project's conventions.
@@ -256,10 +263,12 @@ For custom settings, use the [configuration reference](docs/configuration.md). B
 
 ## Maintenance
 
+Kirby MCP 6.7 requires Kirby CLI `^2.1`, Guzzle `^8.6`, and Guzzle PSR-7 `^3.6`. If your project directly requires an older major version of one of these packages, update that constraint first. Kirby Janitor 6 uses the same CLI version range.
+
 After upgrading the package, refresh the installed runtime files:
 
 ```bash
-composer update bnomei/kirby-mcp
+composer update bnomei/kirby-mcp --with-all-dependencies
 vendor/bin/kirby-mcp update
 ```
 
@@ -271,6 +280,7 @@ To uninstall, remove those two directories and the Composer dependency. Delete `
 
 - **Project not found:** run from the project root or pass `--project=/absolute/path/to/project`.
 - **Runtime tools fail:** run `vendor/bin/kirby-mcp install` and ask the agent to check `kirby_runtime_status`.
+- **Runtime status is slow:** set `cli.rootsTimeoutSeconds` in the [project configuration](docs/configuration.md#project-options) to shorten the wait for Kirby to report its roots.
 - **CLI command blocked:** review `cli.allow`, `cli.allowWrite`, and `cli.deny` in the [configuration reference](docs/configuration.md#project-options).
 - **Wrong host-specific config:** set `KIRBY_MCP_HOST` or `kirby.host`.
 - **No dump output:** check `dumps.enabled`, the dump file's permissions, and the render's `traceId`.

@@ -1,15 +1,37 @@
-# Panel fields in Kirby 6
+# Panel fields
 
-Every custom field is a PHP class plus a Vue 3 component. Define options as typed properties/getters and behavior as methods. For an existing Kirby 5 array-based field, follow `kirby://kb/panel/compat-k5-k6-migration` before rebuilding its frontend.
+Every custom field is a PHP class plus a Vue 3 component. Define options as typed properties/getters and behavior as methods. For ports, see `kirby://kb/panel/compat-k5-k6-migration`.
 
 ## Choose the storage contract
 
-- `Kirby\Form\Field\DisplayField`: UI only, no stored value; replaces custom sections. Core examples include `info`, `stats`, `buttons`, `pagelist`, `filelist`.
+- `Kirby\Form\Field\DisplayField`: UI only, no stored value. Core examples include `info`, `stats`, `buttons`, `pagelist`, `filelist`.
 - `ValueField`: stores a value without an editor input (e.g. hidden).
 - `InputField`: editor input, validation and a stored value. It extends `ValueField`.
-- Extend a concrete core class such as `TextField` when its storage/validation already fits. The old PHP `extends: text` array option is removed.
+- Extend a concrete core class such as `TextField` when its storage and validation already fit.
 
 `Field::hasValue()` is final and follows `ValueField` ancestry. A display field is not a hidden content field; never include it in content update payloads. MCP retains display fields in `fieldSchemas` with `hasValue: false`, while unknown/static types may have `null`.
+
+## List pages and files
+
+```yaml
+fields:
+  articles:
+    type: pagelist
+    blueprints: article
+    status: draft
+  attachments:
+    type: filelist
+    blueprint: attachment
+  cover:
+    type: filepicker
+    max: 1
+    uploads:
+      blueprint: cover
+```
+
+- `pagelist.blueprints` accepts a name, a list, or an `except` map. It filters the list and provides the default creation choices. `create` can override those choices or disable creation; moves into the destination check its child-list blueprint rules independently of `create`.
+- `filelist.blueprint` filters the list and sets the upload blueprint. Use `uploads.blueprint` for a picker instead. A file-list `query` can return files or a site, page or user; it controls what is shown, not the upload destination. Set `parent` for that. Use `.sorted` when a query returns a files collection and you want its manual order.
+- `acceptRules()->pageBlueprints()` and `fileBlueprints()` collect accepted blueprints, optionally for one named field. Use model guards to check whether an actual move or upload can proceed.
 
 ## Minimal text field
 
@@ -69,7 +91,7 @@ Kirby retains `value`/`input` even on Vue 3. Do not use Vue 3's default componen
 
 When extending `InputField` directly, declare a typed `$value` property with a default. `fill()` reads stored or PHP values; `submit()` handles input; `toFormValue()` supplies the editor; `toStoredValue()` supplies content. Override `validations()` for additional rules and `isEmptyValue()` when the default empty-value definition is unsuitable. Test strings loaded from disk as well as typed Panel input.
 
-Replace legacy `api` closures or `routes()` with `api(): array`. Capture the field before creating an action (the action's `$this` is the API object), or use `$this->field()` inside it. Vue components receive `endpoints.field`:
+Define field routes with `api(): array`. Capture the field before creating an action (the action's `$this` is the API object), or use `$this->field()` inside it. Vue components receive `endpoints.field`:
 
 ```js
 const response = await this.$api.get(this.endpoints.field + '/preview');
@@ -86,5 +108,7 @@ Inspect `kirby_plugins_index`, add the field to a blueprint, then test Panel sav
 - https://getkirby.com/releases/6/migration/plugin-developers/fields
 - https://getkirby.com/releases/6/migration/plugin-developers/vue-3
 - https://getkirby.com/releases/6/migration/plugin-developers/trusted-html
+- https://getkirby.com/docs/reference/panel/fields/pagelist
+- https://getkirby.com/docs/reference/panel/fields/filelist
 - `kirby://kb/panel/reference-sections`
 - `kirby://kb/panel/tooling-kirbyup`

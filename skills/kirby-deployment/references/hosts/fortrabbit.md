@@ -31,9 +31,15 @@ frbit doctor                        # checks version, sign-in, ssh, rsync and th
 - `frbit <group> --help` lists the commands and flags; do not guess them.
 - `frbit setup agent` adds fortrabbit's MCP server and its own agent skill, for platform tasks beyond Kirby.
 
-Find the environment: in a checkout whose branch an environment deploys, `frbit` finds it by itself. Otherwise list them with `frbit environments list` and store one with `frbit link <env>`; commands then take it without `<env>`. `frbit ssh` needs frbit 1.17.0 or later.
+List environments with `frbit environments list`. Confirm the environment ID and use it explicitly for commands against the live site. Do not rely on a linked checkout to choose the target. `frbit ssh` needs frbit 1.17.0 or later.
 
-**Current values beat this file.** Read the live settings of the environment (`frbit environments get <env> --json`, or `get_environment` on the fortrabbit MCP server) and the Kirby guides before changing anything. Every docs page is available as Markdown: insert `/raw` after the host and append `.md`, e.g. `https://docs.fortrabbit.com/raw/guides/kirby/tune.md`.
+**Current values beat this file.** Read the deployment settings in the dashboard or run this entire pipeline with the confirmed environment ID in `$env`. The raw API response contains custom environment variable values. Allowlist the fields before any output reaches the agent; do not use the unfiltered CLI or MCP response for this check.
+
+```sh
+frbit environments get "${env:?}" --json | jq -e '{publicId, rootPath, phpVersion,
+  git: (.git | {branch, directory}),
+  deployment: (.deployment | {strategy, trigger, excludePatterns, replacePatterns, managedByDeployFile})}'
+```
 
 ## Settings
 
@@ -49,12 +55,12 @@ Find the environment: in a checkout whose branch an environment deploys, `frbit`
 
 ## Deploy
 
-| Workflow    | Code                    | Content       | Fits              |
-| ----------- | ----------------------- | ------------- | ----------------- |
-| Git + rsync | Git push, built there   | `frbit files` | Most sites, teams |
-| rsync only  | `frbit files push`, all | `frbit files` | Small, one dev    |
+| Workflow    | Code                      | Content        | Fits              |
+| ----------- | ------------------------- | -------------- | ----------------- |
+| Git + rsync | Git release, built there  | rsync over SSH | Most sites, teams |
+| rsync only  | Inspected release via SSH | rsync over SSH | Small, one dev    |
 
-Find out which one the project uses: `frbit environments get <env> --json` shows the deploying branch under `git.branch`; `null` means no git deployment.
+Use the filtered settings above to check `git.branch` and the deployment trigger before choosing a workflow.
 
 Do not mix them for code. With a repository connected, the next git deployment overwrites code pushed with rsync.
 
@@ -62,63 +68,40 @@ Do not mix them for code. With a repository connected, the next git deployment o
 
 Git carries the code, rsync carries what the Panel writes. The deployment settings below exist only for git deployments.
 
-| Deployment setting | Kirby template                                       |
-| ------------------ | ---------------------------------------------------- |
-| Strategy           | `replace`: deletes everything not in git or excluded |
-| Exclude patterns   | Kept by every deployment, list below                 |
-| Build              | `composer install --no-dev`                          |
-| Post-deploy        | `rm -rf site/cache/*/pages`                          |
+| Deployment setting | Kirby template                                                |
+| ------------------ | ------------------------------------------------------------- |
+| Strategy           | `replace`: deletes everything outside the package or excludes |
+| Exclude patterns   | Kept by every deployment, list below                          |
+| Build              | `composer install --no-dev`                                   |
+| Post-deploy        | `rm -rf site/cache/*/pages`                                   |
 
 Template exclude patterns: `/node_modules`, `/content`, `/media`, `/public/media`, `/web/media`, `/data/`, `/site/accounts`, `/site/sessions`.
 
-First deployment:
+Before the first deployment or connecting an existing site:
 
-1. Connect the GitHub repository and branch through the fortrabbit GitHub App.
-2. Check the exclude patterns against the roots of the project, see the pitfalls below. `frbit environments update <env> --exclude-pattern …` replaces the whole list: repeat the flag for every existing pattern.
-3. Push the content once (see "Content").
+1. Keep the trigger manual and leave deploy hooks inactive during setup. Back up existing live state before connecting a branch that can deploy. `frbit backups create <env>` can create a backup; confirm it covers the private paths and confirm how to restore them.
+2. Add all protected paths from the skill for the confirmed roots, including server-only config and `.kirby-mcp/` where applicable. Exclusions are relative to the configured Git source directory. `frbit environments update <env> --exclude-pattern …` replaces the whole list, so retain the existing protections. If a deploy file manages the settings, review and fix the file on the deploying branch before connecting it.
+3. Connect the branch with manual deployment still selected. Verify the effective exclusions again, show the exact release and get approval before triggering it. Enable push-to-deploy only if separately approved after checking preservation on the deployed site.
 
-Every deployment: `git push`. `frbit deployments logs <deployment>` shows a failed build; `frbit environments deploy <env>` deploys the latest commit again.
+On an auto-deploy branch, a Git push deploys immediately. Treat that push as the deployment when asking for approval. `frbit deployments logs <deployment>` shows a failed build; `frbit environments deploy <env>` deploys the latest commit.
 
 #### Git + rsync pitfalls
 
 - **The license is not excluded.** `/site/config/.license` is missing from the template's patterns, so every deployment of a Plainkit or Starterkit project deletes a license activated in the Panel. Add `/site/config/.license` to the patterns. The Composerkit's `data/storage/.license` is covered by `/data/`.
 - **Environments created before October 2026** lack `/site/accounts` and `/site/sessions`: every deployment deletes the Panel users created on the server. Add both.
-- **Content in git does not deploy.** `/content` is excluded. Keep content in git as a copy if wanted, and sync it with `frbit files push content`. To deploy content by git instead, remove `/content` from the patterns; Panel edits on the server are then overwritten by every deployment.
-- **Composerkit cache.** The post-deploy command empties `site/cache`; the Composerkit's cache sits in `data/runtime/cache`. Change the command to `rm -rf data/runtime/cache/*/pages`.
-- **Composerkit languages.** `data/storage/languages` falls under `/data/`, so committed language files never deploy. Push them with `frbit files push data/storage/languages`.
+- **Live content stays on the server.** The template excludes `/content` and `/data/`. Keep those protections when editors work in the Panel. If the project explicitly owns content in Git, review the content for release and narrow only the necessary excludes while keeping all other state protected.
+- **Composerkit cache.** The template clears `site/cache`; point the post-deploy step at the resolved page cache under `data/runtime/cache` instead.
+- **Composerkit languages.** `data/storage/languages` falls under `/data/`, so committed language files are not in the Git deployment. If they need updating, include an explicit, reviewed transfer that preserves server-only language files.
 
 ### rsync only
 
-The whole site goes up with rsync. Strategy, exclude patterns, build and post-deploy commands do not apply: there is no build pipeline, and every step of it is manual.
+There is no Git build pipeline. Use the generic reference's staged rsync release over SSH and build production dependencies there. Do not push the project checkout with `frbit files push`.
 
-1. Install the dependencies for production before the push: `composer install --no-dev`, with a local PHP version close to the environment's. Or push without `vendor/` and run `frbit ssh -- 'composer install --no-dev'` afterwards.
-2. Push the code from the project root, leaving the server's paths alone, dry run first:
-
-   ```sh
-   frbit files push --dry-run \
-     --exclude /content/ --exclude /media/ --exclude /site/accounts/ \
-     --exclude /site/sessions/ --exclude /site/cache/ --exclude /site/config/.license
-   ```
-
-   Drop `--dry-run` once the list looks right. `.git`, `.env` and `.fortrabbit` never go up.
-
-3. Empty the page cache: `frbit ssh -- 'rm -rf site/cache/*/pages'`.
-
-Content goes separately with `frbit files push content`, as in Git + rsync.
+Confirm the app root (`/data/www/` by default) and transfer only the reviewed release tree, with exclusions based on the destination's actual roots. The generic Plainkit example is not a Composerkit recipe: protect the live content, accounts and license under the resolved `data/storage/` paths and the runtime state under `data/runtime/`. Exclude local `.fortrabbit/` settings. The Git template's exclude patterns do not apply to SSH transfers.
 
 ## Content
 
-Both workflows. `frbit files` paths are relative to the project root on both sides. Run each command with `--dry-run` first.
-
-| Task             | Command                                                       |
-| ---------------- | ------------------------------------------------------------- |
-| Back up first    | `frbit backups create <env>`                                  |
-| Pull Panel edits | `frbit files pull content --exclude _changes --exclude .lock` |
-| Push content     | `frbit files push content --exclude _changes --exclude .lock` |
-| Seed Panel users | `frbit files push site/accounts`, once                        |
-
-- The first Panel user: seed it with the command above, or install it in the Panel as in SKILL.md, "Per-domain config".
-- Without the CLI, use rsync with the SSH host from `frbit link --json`.
+For both workflows, use the generic private snapshot and reconciled rsync procedure over SSH, with the confirmed environment's host and content root. Use `/data/www/content/` only for the default Plainkit layout; Composerkit defaults to `/data/www/data/storage/content/`. Never pull over the checkout or push the entire local content tree. Provision the first Panel user separately as described in the skill; do not copy local development accounts into production.
 
 ## Documentation
 

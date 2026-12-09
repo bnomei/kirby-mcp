@@ -4,6 +4,8 @@
 
 Open the page's preview view to edit its form beside the rendered changed version. As you type, the Panel stores changes on the server and reloads the preview; this is not the same as publishing them. Choose Live editor, Compare versions, Latest version or Changed version. Compare mode can synchronize scrolling.
 
+To find which site, pages or files need review before opening the Panel, use `kirby://kb/scenarios/85-editorial-attention`.
+
 Navigation within the preview follows the linked page in the form. External links and Panel links open a new tab. Pin the preview to navigate it independently of the form. The open button moves the preview to a second tab/window; closing it returns the preview to the main window.
 
 Configure viewport choices in `site/config/config.php`:
@@ -29,7 +31,10 @@ Defaults are 390px, 820px and 1440px. Sizes larger than the available browser sp
 - Date/time input follows the field's `display` format, recognizes English and Panel-language month names and retains invalid input for correction. Use bracketed literal text, e.g. `display: D. MMMM [in the year] YYYY`; storage format is separate.
 - Option fields retain invalid choices and show validation errors. Decide on an explicit replacement; a save is not a cleanup operation.
 - File picker dialogs accept drag-and-drop uploads when uploads are allowed and select the new files. Page picker dialogs show badges for selected children.
+- Pickers keep IDs for items that are already missing. A Panel delete event removes the matching item from an open form's selection. See `kirby://kb/panel/reference-runtime`.
 - A broken field can display its own error without taking down the view. Request errors expose request details; debug mode can additionally expose stack traces and configured code-editor links. Enable debug only on a safe development copy.
+
+Page blueprint status icons and themes appear on the status button, in page lists and in the change-status dialog. See `kirby://glossary/status`.
 
 ## Buttons in a blueprint
 
@@ -52,11 +57,7 @@ fields:
 
 Each button selects one of `link`, `dialog` or `drawer`. Text/title support translations; query templates can resolve model data. Optional `theme`, `badge` and `disabled` control presentation. A `buttons` query such as `page.shopButtons` must return a list of definitions, not custom-keyed entries. Enforce authorization and validation in the destination route, regardless of button visibility.
 
-Do not write content for this field. Direct backend-request buttons are announced but not implemented in the verified beta.1 baseline; use a dialog/submit flow for actions.
-
-## Existing Kirby 5 projects
-
-The preview workflow expands the former preview view; custom view integrations use `mode`, not `versionId`. Existing built-in sections still convert automatically. See `kirby://kb/scenarios/83-migrate-kirby-5-to-6` for the migration sequence and `kirby://kb/panel/reference-runtime` for component contracts.
+Do not write content for this field. The [6.0.0 button component](https://github.com/getkirby/kirby/blob/6.0.0/panel/src/components/Navigation/Button.vue) has no blueprint action for a direct backend request. Open a dialog and perform the change in its authorized submit handler instead.
 
 ## Sources
 

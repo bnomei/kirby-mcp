@@ -23,35 +23,27 @@ Uberspace is shared hosting run from the shell. This file follows Uberspace 8 an
 
 ## Settings
 
-| Setting  | Value                                                                       |
-| -------- | --------------------------------------------------------------------------- |
-| Web root | `/var/www/virtual/<user>/html`, shared by all domains unless split          |
-| PHP      | `uberspace tool php version set 8.4`; own `.ini` files in `~/.config/php/`  |
-| SSH      | `<user>@<host>.uberspace.de`; ask the user for the account and server names |
-| Mail     | SMTP at `<host>.uberspace.de`, port 465, login with the full address        |
-| Cron     | `crontab -e`                                                                |
-| Rights   | Folders `0755`, files `0644`: `chmod -R u=rwX,go=rX /var/www/virtual/$USER` |
+| Setting  | Value                                                                                           |
+| -------- | ----------------------------------------------------------------------------------------------- |
+| Web root | `/var/www/virtual/<user>/html`, shared by all domains unless split                              |
+| PHP      | `uberspace tool php version set 8.4`; own `.ini` files in `~/.config/php/`                      |
+| SSH      | `<user>@<host>.uberspace.de`; ask the user for the account and server names                     |
+| Mail     | SMTP at `<host>.uberspace.de`, port 465, login with the full address                            |
+| Cron     | `crontab -e`                                                                                    |
+| Rights   | Preserve `0750` on `/var/www/virtual/<user>`; adjust permissions only where the site needs them |
 
 ## Deploy
 
-Follow `generic.md` with these paths.
+Follow `generic.md`. List the domains with `uberspace web domain list` and resolve their document roots before planning a transfer. Each domain starts with a symlink to `html`. Leave shared `html` untouched when deploying for one domain; use its [separate document root](https://u8manual.uberspace.de/web_documentroot/#additional-documentroots) at `/var/www/virtual/<user>/<domain>`.
 
-- **Plainkit, Starterkit:** deploy into `/var/www/virtual/<user>/html/`.
-- **Composerkit:** keep the project outside the web root and point `html` at `public`. Replace `html` with the symlink in one go, as below; while `html` is missing, every domain linked to it is offline.
-
-  ```sh
-  cd /var/www/virtual/$USER
-  rm -f html/nocontent.html && rmdir html
-  mkdir -p my_project/public && ln -s my_project/public html
-  ```
-
-  Deploy into `/var/www/virtual/<user>/my_project/`. The web root cannot point into `/home`.
-
-- After the upload, fix the rights with the `chmod` above, then empty the page cache as in `generic.md`.
+- **Plainkit, Starterkit:** deploy into the confirmed domain root. Use `html` only if every domain that resolves to it is in the approved plan.
+- **Composerkit:** stage the complete site before changing any domain root. Keep the private project under `/var/www/virtual/<user>/` but outside every document root, not under `/home`. For a separate domain root, stage only Composerkit's public files there. In its `index.php`, point the Composer autoloader and `$base` at the confirmed private project, and keep the Kirby `index` root at `__DIR__`. The stock entry point assumes the private project is one level above it. https://github.com/getkirby/composerkit/blob/6.0.1/public/index.php
+- **Permissions:** if needed, set only the directories and files Apache needs to read to `0755` and `0644` respectively. Keep private paths restricted even when they sit below a Plainkit or Starterkit document root. Never recursively change permissions on `/var/www/virtual/<user>`; its `0750` mode protects against access by other local users.
+- **Cutover:** verify the staged site and its permissions first. Get approval for the exact switch of the intended domain to its populated document root and for the rollback. Preserve the previous directory or record the exact symlink target and how to restore it. Switch the intended domain to the prepared directory on the same filesystem, not to an empty directory. Check the intended domain and any domains still using `html`; restore the previous mapping if validation fails. Empty the page cache as in `generic.md`.
 
 ## Content
 
-Sync with rsync as in `generic.md`, to `<user>@<host>.uberspace.de:/var/www/virtual/<user>/html/content/`, or the resolved content root under `my_project/` for the Composerkit.
+Sync with rsync as in `generic.md`, using the resolved content root on `<user>@<host>.uberspace.de`. Do not assume `html/content/` belongs to the intended domain or contains Composerkit's content.
 
 ## Documentation
 

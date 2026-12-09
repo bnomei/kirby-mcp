@@ -7,7 +7,7 @@ Validate behavior that depends on Kirby runtime, CLI execution, or the fixture s
 ## System
 
 - Fixture Kirby site lives in `tests/cms/` (generated test data).
-- `tests/fixture/prepare-kit.sh` pins beta.2 kit templates and replaces their core with Kirby 6.0.0-beta.3 plus its locked production dependencies, verifying the runtime against the root Composer lock before replacing the fixture. Do not use moving kit branches.
+- Use the kit release tag matching `getkirby/cms` in the root Composer lock. Verify its bundled runtime before replacing the fixture; do not use moving kit branches.
 - The fixture config loads the library before plugin discovery, emulating a Composer-based host while retaining the kit's bundled Kirby version.
 - `tests/cms/` must not be committed/changed in PRs; regenerate it locally with `composer cms:starterkit` (CI does this automatically).
 - Use `cmsPath()` from `tests/Pest.php` to reference it.
@@ -19,6 +19,8 @@ Validate behavior that depends on Kirby runtime, CLI execution, or the fixture s
 - Run just integration tests: `vendor/bin/pest tests/Integration`.
 - Coverage: run `composer cms:starterkit` then `herd coverage ./vendor/bin/pest --coverage` (see `TESTING.md`).
 - When adding runtime commands/tools, add integration tests for both the CLI command and the MCP tool wrapper.
+- Verify the runtime status timeout with a slow roots subprocess and check that status uses the default paths without a second attempt.
+- Check that Kirby serves a request with the copied adapter present and the MCP library absent using a fresh PHP process.
 - Custom-tool stdio coverage must execute a real project command, preserve argv values, reject undeclared/invalid inputs and missing write opt-in, retain deny precedence and report non-zero exits. Restore fixture configuration and remove temporary commands.
 - Custom discovery regressions include numeric metadata in fuzzy suggestions and missing required inputs with schema defaults; defaults must not cause execution with missing raw arguments.
 - For HTTP transport changes, add focused integration coverage for default stdio not entering HTTP mode, `/mcp` POST/GET/DELETE/OPTIONS behavior, `MCP-Session-Id` reuse, auth/origin failures, remote-token public-route guards, insufficient scopes, and unchanged confirm gates for write/eval/query tools.
@@ -38,9 +40,11 @@ Validate behavior that depends on Kirby runtime, CLI execution, or the fixture s
 
 - Keep `tests/cms/` stable; avoid editing it unless the test explicitly requires it.
 - Avoid network calls; tests should pass offline.
+- Test core security signals with synthetic Kirby update data; keep the shared CMS fixture opted out of feed requests.
 - Global `beforeEach` clears Kirby MCP static caches; don’t rely on cached state across tests.
 - Integration teardown commits the active Kirby session because tests share a PHP process. Commit any other App's session before replacing it; otherwise a later App can deadlock on the same cookie session's write lock.
 - Native content tests use isolated projects and actual runtime subprocesses. Check byte fidelity, real MCP image contents, pagination links and UUID-disabled paths; verify upload context/capacity/accept rules, preserved sources, single-use bearer uploads and permission revocation at redemption, plus preview/confirmed moves and cycles. Reject filesystem/traversal inputs and symlink aliases; exercise both UUID/path IDs with native file and parent read/access denial.
 - Cover case-insensitive reserved upload metadata before preview/tickets and template capacity after a fresh runtime reload. Assert READ-only HTTP denial for IDs containing `update-schema`, with authorized-read controls. Thumbnail fallback must error without saving original metadata or returning image content.
 - CLI help regressions must prove out-of-root marker PHP is not loaded, with canonical command controls. OAuth coverage must include omitted scopes after policy narrowing, replay revocation of descendants but not unrelated grants, competing refresh workers, rejection of legacy refresh tokens, and cleartext OAuth MCP requests with explicit HTTPS metadata.
 - Lifecycle/search coverage uses isolated projects: verify nonwriting previews, actual confirmed draft/slug/status/deletion, recursive refusal and descendant/file permission denial, plus search subprocesses, language-specific matching, scope/recursion and filter-bound pagination.
+- Multilingual coverage distinguishes saved translation presence from fallback text and per-language pending edits from draft status. Check template translations as well as content and URLs when exercising a localized render.

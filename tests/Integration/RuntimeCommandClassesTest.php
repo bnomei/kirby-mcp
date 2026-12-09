@@ -9,6 +9,7 @@ use Bnomei\KirbyMcp\Mcp\Commands\CliCommands;
 use Bnomei\KirbyMcp\Mcp\Commands\Collections;
 use Bnomei\KirbyMcp\Mcp\Commands\ConfigGet;
 use Bnomei\KirbyMcp\Mcp\Commands\Controllers;
+use Bnomei\KirbyMcp\Mcp\Commands\CoreSecurity;
 use Bnomei\KirbyMcp\Mcp\Commands\EvalPhp;
 use Bnomei\KirbyMcp\Mcp\Commands\FileContent;
 use Bnomei\KirbyMcp\Mcp\Commands\FileUpdate;
@@ -129,7 +130,7 @@ final class RuntimeCommandIntegrationCli extends CLI
 /**
  * @return array{0: App, 1: App|null, 2: array<int, callable>, 3: bool}
  */
-function runtimeCommandsApp(?string $commandsRoot = null): array
+function runtimeCommandsApp(?string $commandsRoot = null, array $options = []): array
 {
     $previous = App::instance(null, true);
     $previous?->session()->commit();
@@ -147,6 +148,7 @@ function runtimeCommandsApp(?string $commandsRoot = null): array
 
     $app = new App([
         'roots' => $roots,
+        'options' => $options,
     ]);
 
     return [$app, $previous, $previousErrorHandlers, $previousWhoops];
@@ -253,6 +255,31 @@ function removeRuntimeCommandsDir(string $dir): void
 
     rmdir($dir);
 }
+
+it('reports only actionable native core security updates', function (string $case, string $expected): void {
+    [$app, $previous, $handlers, $whoops] = runtimeCommandsApp(options: ['updates.kirby' => $case !== 'disabled']);
+    try {
+        $version = $app->version();
+        $patch = '6.999.1';
+        $data = [
+            'latest' => '7.0.0',
+            'versions' => ['6.*' => ['latest' => $case === 'upgrade' ? $version : $patch]],
+            'urls' => ['*' => ['changes' => 'https://example.test/changes', 'upgrade' => 'https://example.test/upgrade']],
+            'incidents' => $case === 'routine' ? [] : [['affected' => '=' . $version, 'fixed' => $patch]],
+        ];
+        $app->system()->updateStatus($case === 'unknown' ? [] : $data);
+        $signal = runRuntimeCommand(fn () => CoreSecurity::run(new RuntimeCommandIntegrationCli([], $app)))['coreSecurity'];
+        expect($signal['status'])->toBe($expected);
+        if (in_array($case, ['patch', 'upgrade'], true)) {
+            expect($signal['installed'])->toBe($version)->and($signal['recommended'])->toBe($case === 'patch' ? $patch : '7.0.0');
+            expect($signal['url'])->toBe('https://example.test/' . ($case === 'patch' ? 'changes' : 'upgrade'));
+        } else {
+            expect($signal)->not->toHaveKey('recommended');
+        }
+    } finally {
+        restoreRuntimeCommandsApp($previous, $handlers, $whoops);
+    }
+})->with([['patch', 'security-update'], ['upgrade', 'security-upgrade'], ['routine', 'no-known-update'], ['unknown', 'unavailable'], ['disabled', 'disabled']]);
 
 it('reads config options via the config:get command', function (): void {
     [$app, $previous, $errorHandlers, $previousWhoops] = runtimeCommandsApp();

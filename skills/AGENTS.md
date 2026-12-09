@@ -9,4 +9,5 @@ Use Kirby 6 conventions for new work. Keep skill names and paths stable; follow 
 - Keep raw blueprint configuration distinct from normalized model fields; `hasValue: null` is unresolved. Read actual available update-schema links before writes.
 - Use `kirby://kb/scenarios/83-migrate-kirby-5-to-6` and `kirby://kb/panel/compat-k5-k6-migration` for actionable migration guidance. Do not keep unlabelled Kirby 5 APIs or speculative beta recipes in ordinary workflows.
 - Route PHP/storage work to `kirby://kb/scenarios/84-kirby-6-core-contracts`, editor workflows to `kirby://kb/panel/reference-editor` and component/request work to `kirby://kb/panel/reference-runtime`. Distinguish source-reviewed recipes from runtime-tested integrations.
+- Keep deployment safety rules in `kirby-deployment/SKILL.md`. Host references may specialize the commands, but must preserve the same approval, backup and private-state requirements.
 - Validate changed Markdown with Prettier and check all concrete `kirby://kb` links against bundled paths.
