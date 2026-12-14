@@ -5,6 +5,11 @@ The format is based on Keep a Changelog and this project adheres to Semantic Ver
 
 ## [Unreleased]
 
+## [6.9.0] - 2026-12-14
+
+- Report an optional `blueprintSchema` hint in `kirby_info` and `kirby://info` when the host project has a readable Kirby 6 blueprint schema declaring JSON Schema draft 2020-12. Detection respects Composer vendor directory overrides and checks the file on each request.
+- Add opt-in, advisory linting to the `kirby-panel-and-blueprints` skill. It uses a local schema and an already installed `check-jsonschema` on changed YAML before the usual runtime and Panel checks. Kirby MCP adds no dependency and does not run lint itself.
+
 ## [6.8.0] - 2026-12-09
 
 - Add Frank Lämmer’s `kirby-deployment` skill for deploying Kirby without replacing live content, accounts or the license. It includes a generic guide and notes for fortrabbit, Hetzner, Mittwald and Uberspace ([#15](https://github.com/bnomei/kirby-mcp/pull/15)).

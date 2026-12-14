@@ -215,6 +215,8 @@ Tools let your agent inspect or act; resources bring reference material and proj
 
 Writes and execution follow the [defaults and safety controls](#defaults-and-safety). See the [tool reference](docs/reference.md#tools-by-task) for individual descriptions.
 
+`kirby_info` and `kirby://info` report a [local `blueprintSchema` hint](docs/reference.md#orient-and-inspect-a-project) when the host project has a readable Kirby 6 schema. The `kirby-panel-and-blueprints` skill uses it for opt-in linting with an already installed validator. Kirby MCP neither installs a validator nor runs lint itself.
+
 CLI tools and help resources accept canonical command names such as `make:template`, not filesystem paths or encoded aliases. OAuth upgrades require reauthorization for refresh tokens issued before grant-family tracking; see [remote access](docs/remote.md#built-in-oauth-for-claude-connectors).
 
 ### Resources

@@ -30,16 +30,17 @@ final class ProjectResources
      *   composer: array{
      *     projectRoot: string,
      *     composerJson: array<mixed>,
-     *     scripts: array<string, mixed>,
+     *     scripts: array<string, mixed>|\stdClass,
      *     tools: array<string, mixed>
-     *   }
+     *   },
+     *   blueprintSchema?: array{path: string, draft: string}
      * }
-    */
+     */
     #[McpResource(
         uri: 'kirby://info',
         name: 'info',
         title: 'Project Info',
-        description: 'Project runtime info (PHP + Kirby version via CLI), composer audit, and local environment detection (Herd/DDEV/Docker).',
+        description: 'PHP and Kirby versions, Composer audit, local environment signals (Herd/DDEV/Docker), and a local blueprint schema hint when available.',
         mimeType: 'application/json',
         annotations: new Annotations(
             audience: [Role::Assistant],

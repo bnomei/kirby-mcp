@@ -51,6 +51,16 @@ final class ProjectTools
                 'required' => ['projectRoot', 'composerJson', 'scripts', 'tools'],
                 'additionalProperties' => true,
             ],
+            'blueprintSchema' => [
+                'type' => 'object',
+                'description' => 'Local schema hint for optional raw blueprint YAML linting. Omitted when unavailable.',
+                'properties' => [
+                    'path' => ['type' => 'string', 'description' => 'Absolute path on the MCP server filesystem.'],
+                    'draft' => ['type' => 'string', 'description' => 'Declared JSON Schema draft URI.'],
+                ],
+                'required' => ['path', 'draft'],
+                'additionalProperties' => false,
+            ],
         ],
         'required' => ['projectRoot', 'phpVersion', 'kirbyVersion', 'environment', 'composer'],
         'additionalProperties' => true,
@@ -135,7 +145,8 @@ final class ProjectTools
      *     composerJson: array<mixed>,
      *     scripts: array<string, mixed>|\stdClass,
      *     tools: array<string, mixed>
-     *   }
+     *   },
+     *   blueprintSchema?: array{path: string, draft: string}
      * }
      */
     #[McpToolIndex(
@@ -157,7 +168,7 @@ final class ProjectTools
     #[McpTool(
         name: 'kirby_info',
         title: 'Project Info',
-        description: 'Return project runtime info (PHP + Kirby version via Kirby CLI), composer audit, and local environment detection (Herd/DDEV/Docker). Resource: `kirby://info`.',
+        description: 'Return PHP and Kirby versions, Composer audit, local environment signals (Herd/DDEV/Docker), and a local blueprint schema hint when available. Resource: `kirby://info`.',
         annotations: new ToolAnnotations(
             title: 'Project Info',
             readOnlyHint: true,

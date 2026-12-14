@@ -28,6 +28,10 @@ In project mode `kirby_init` checks for **core security fixes** with the local `
 | `kirby_plugins_index`     | List plugins, preferring runtime truth when installed.                              |
 | `kirby_routes_index`      | List routes with best-effort config/plugin source locations.                        |
 
+`kirby_info` and `kirby://info` may include `blueprintSchema` with `path` (an absolute server-local file path) and `draft` (`https://json-schema.org/draft/2020-12/schema`). For a detected, supported Kirby 6 runtime, each request checks for a readable `bnomei/kirby-schema/kirby6-blueprints.schema.json` under the host project's vendor directory. `COMPOSER_VENDOR_DIR` overrides `config.vendor-dir` in the host's `composer.json`; the default is `vendor`. Relative vendor paths start at the host project root. The hint is omitted when detection fails or the file is absent, unreadable, invalid JSON, or declares a different draft. A declaration in `require-dev` alone is insufficient after `composer install --no-dev`.
+
+The hint does not run a validator or confirm that a blueprint works. It points to an optional, advisory lint check before verifying the blueprint in Kirby and the Panel.
+
 ### Read and update content
 
 | Tool                        | Purpose                                   |
@@ -134,7 +138,7 @@ Resources are read-only. URL-encode IDs inside URI path parameters (`pages/home`
 
 | Resource                                  | Purpose                                                                              |
 | ----------------------------------------- | ------------------------------------------------------------------------------------ |
-| `kirby://info`                            | Runtime info, Composer audit and environment detection.                              |
+| `kirby://info`                            | Same project info and optional local blueprint schema hint as `kirby_info`.          |
 | `kirby://roots`                           | Resolved roots, respecting the configured host.                                      |
 | `kirby://composer`                        | Composer scripts and quality tooling.                                                |
 | `kirby://commands`                        | CLI command list parsed from `kirby help`.                                           |

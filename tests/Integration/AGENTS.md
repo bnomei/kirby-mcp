@@ -40,6 +40,7 @@ Validate behavior that depends on Kirby runtime, CLI execution, or the fixture s
 
 - Keep `tests/cms/` stable; avoid editing it unless the test explicitly requires it.
 - Avoid network calls; tests should pass offline.
+- Exercise blueprint schema detection with an isolated local file fixture. Check that installing or removing the file changes the hint without rewriting `composer.json`.
 - Test core security signals with synthetic Kirby update data; keep the shared CMS fixture opted out of feed requests.
 - Global `beforeEach` clears Kirby MCP static caches; don’t rely on cached state across tests.
 - Integration teardown commits the active Kirby session because tests share a PHP process. Commit any other App's session before replacing it; otherwise a later App can deadlock on the same cookie session's write lock.

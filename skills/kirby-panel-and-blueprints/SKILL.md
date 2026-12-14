@@ -71,4 +71,13 @@ extends: pages/default
    - `kirby://extensions`
 6. Search the KB with `kirby:kirby_search` (examples: "blueprints reuse extends", "programmable blueprints", "custom panel field", "custom panel section", "panel branding").
 7. Implement convention-aligned YAML/PHP; prefer `extends` and shared field definitions over duplication.
-8. Re-read raw blueprint configuration with `kirby:kirby_blueprint_read`, inspect normalized model fields separately and open the Panel to verify layout/save behavior. Render frontend output when relevant; rendering alone does not test Panel UI.
+8. If the user opts in, run the local schema lint below on changed blueprint YAML.
+9. Re-read raw blueprint configuration with `kirby:kirby_blueprint_read`, inspect normalized model fields separately and open the Panel to verify layout/save behavior. Render frontend output when relevant; rendering alone does not test Panel UI.
+
+### Optional local schema lint
+
+For a Kirby 6 project, use `blueprintSchema.path` from `kirby:kirby_info` or `kirby://info`. The info path is on the MCP server; check that it is readable where lint will run. If you need to locate an existing local install, run `composer --no-plugins --no-scripts config --absolute vendor-dir` from the host project root and look for `bnomei/kirby-schema/kirby6-blueprints.schema.json` there. Use a trusted, self-contained Kirby 6 schema declaring draft 2020-12, whether it comes from Composer or from the user.
+
+Check that `check-jsonschema --version` succeeds in the same environment. Run `check-jsonschema --schemafile "$schema" "$blueprint"` for each changed `.yml` or `.yaml` file under the blueprint root reported by `kirby://roots`. If either the schema or validator is unavailable, report “lint skipped” and continue. Never download the schema or install a validator as part of this step.
+
+Lint checks raw YAML shape only. It cannot resolve `extends` or verify normalized fields or Panel layout/save behavior, and it may flag valid plugin fields. Treat any result as advisory and continue with the runtime and Panel checks.
