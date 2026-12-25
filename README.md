@@ -193,7 +193,13 @@ It shows **recent activity**, not whether an agent is connected or currently wor
 
 ### Review a page in chat
 
-Ask “Show me the Photography page.” In [ChatGPT](docs/install/chatgpt.md) and other clients with MCP Apps enabled, `kirby_render_page` can show the page right in the conversation. You can discuss changes and render the result without opening a separate browser tab.
+> [!IMPORTANT]
+> **The page preview, file preview and command dashboard are experimental and unsupported.** Kirby MCP makes no compatibility guarantees. Your client may support MCP tools but show no UI, especially with a local connection. It may also show the initial result but block autocomplete, navigation or live updates.
+
+Ask “Use `kirby_render_page` to show me the Photography page inline.” If your client supports MCP Apps for this connection, you can discuss changes and render the result in the conversation.
+
+> [!TIP]
+> If no UI appears, you can ask a coding agent to preview the tool’s `ui://` resource in a separate local MCP Apps host and pass it the tool result. This lets you try the view in a browser without relying on native chat support.
 
 ![Kirby MCP suggests “trees” in gray after “photography/” above the official Kirby Starterkit’s Photography gallery](docs/images/page-preview.png)
 
@@ -202,6 +208,9 @@ Type `photography/t`, press **Tab** to complete `photography/trees`, then **Ente
 If you switch pages yourself, include the path in your next message. The preview doesn’t automatically tell the agent where you navigated. Try “On `photography`, add a short introduction above the albums, then render it again.”
 
 ### Review a file in chat
+
+> [!NOTE]
+> **Experimental, unsupported UI.** If your client can’t display the file preview, ask the agent to use `kirby_view_image` for an image or describe the file instead.
 
 Ask “Show me the waterfall photo as a 16:9 cover using its saved focus,” then “Try a portrait crop with the focus at 85% 25%.” [`kirby_preview_file`](docs/native-content.md#preview-one-file-in-chat) shows the framing and dimensions without changing the file.
 
@@ -213,13 +222,16 @@ Images travel through MCP. Audio and video use browser controls when the host ca
 
 ### Track Kirby commands in chat
 
-Ask “Show me the command dashboard” to run a command yourself, or “Check for duplicate UUIDs in the background and show me the progress.” In MCP Apps hosts, `kirby_command_tasks` opens the same dashboard for both.
+> [!NOTE]
+> **Experimental, unsupported UI.** Some clients show a snapshot but block the controls. You can still ask the agent to run a command, check progress or request cancellation with `kirby_command_tasks`.
+
+Ask “Show me the command dashboard” to run a command yourself, or “Check for duplicate UUIDs in the background and show me the progress.”
 
 [![Kirby command dashboard with a running photo index, a cancelled task and a completed UUID check](docs/images/command-tasks.png)](docs/reference.md#command-tasks)
 
 Type `uuid:`, press **Tab** to accept `uuid:duplicates`, then **Enter** to run it. A visible dashboard also picks up background tasks from other chats using the same project, host and identity. It checks every 5 seconds when idle and every 1.5 seconds while commands run. It pauses when hidden.
 
-Use **Refresh** to check again or **Cancel** to request a stop. If the host only shows a snapshot, ask the agent to refresh it or run the command. For terminal output, use `kirby_run_cli_command`.
+Use **Refresh** to check again or **Cancel** to request a stop. For terminal output, use `kirby_run_cli_command`.
 
 Use [allowlisted, non-interactive Kirby commands](docs/reference.md#command-tasks). Writes require explicit approval. Background execution requires a Unix PHP CLI with `pcntl` and `posix`.
 
