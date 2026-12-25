@@ -270,6 +270,12 @@ it('enforces the validated OAuth user permissions for all content mutation subpr
             ->and($toolNames)->toContain('kirby_tool_suggest', 'kirby_read_page_content', 'kirby_update_site_content')
             ->and($toolNames)->not()->toContain('kirby_eval', 'kirby_info');
 
+        $discover = oauthPermissionsRequest($handler, 'allowed-token', 'server/discover', [], 69);
+        expect($toolNames)->toContain('kirby_preview_file')
+            ->and($toolNames)->not->toContain('kirby_render_page')
+            ->and($toolNames)->not->toContain('kirby_command_tasks')
+            ->and($discover['payload']['result']['capabilities']['extensions']['io.modelcontextprotocol/ui']['mimeTypes'] ?? [])->toContain('text/html;profile=mcp-app');
+
         foreach (['allowed-token' => false, 'restricted-token' => true] as $token => $hasEval) {
             $index = oauthPermissionsRequest($handler, $token, 'resources/read', ['uri' => 'kirby://tools'], 90);
             expect($index['status'])->toBe(200);

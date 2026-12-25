@@ -19,6 +19,9 @@ Maintain the bundled Markdown knowledge base shipped with Kirby MCP (used by too
 - Add a glossary term: `kb/glossary/<term>.md` with a clear H1 + concise body.
 - Add a scenario: `kb/scenarios/NN-title.md` (avoid renames once published).
 - Keep the editorial survey skill and the read-only filter examples in `scenarios/85-editorial-attention.md` aligned with the runtime search semantics.
+- Link visual review steps to `kirby://kb/scenarios%2F86-inline-page-preview`. Use real frontend anchors and distinguish saved pages from pending Panel edits.
+- For one attachment or a temporary focal crop, point to `kirby_preview_file` in `kirby://glossary/media`. Distinguish the displayed crop from a saved file edit.
+- Link background Kirby commands to `kirby://kb/scenarios%2F87-command-dashboard`. Distinguish opening the dashboard from authorizing a command and monitoring status from retrieving output.
 - Add a content field guide: `kb/update-schema/<field>.md` with storage and update details.
 - Keep tool references in KB aligned with new MCP capabilities (e.g. query-language helpers).
 - Format Markdown: `npm run format` (Prettier).

@@ -64,6 +64,7 @@ go(url('/') . '#' . $page->uid());
 ## Verification
 
 - Render the homepage and confirm all sections appear.
+- If the snippet emits `id="about"`, show that section with `kirby_render_page` and `{"id":"/#about"}`. The [inline preview](kirby://kb/scenarios%2F86-inline-page-preview) scrolls within the home page, avoiding the child redirect.
 - Visit a section URL and confirm you end up back on the one-pager.
 
 ## Glossary quick refs

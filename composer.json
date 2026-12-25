@@ -10,6 +10,7 @@
     "guzzlehttp/guzzle": "^8.6",
     "guzzlehttp/psr7": "^3.6",
     "mcp/sdk": "^0.10.0",
+    "nikic/php-parser": "^5.0",
     "symfony/cache": "^7.3",
     "symfony/finder": "^7.3",
     "symfony/process": "^7.0",

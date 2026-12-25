@@ -171,6 +171,21 @@ it('records successful tool results and returns the delegate response unchanged'
     }
 });
 
+it('ignores automatic dashboard polls but still records command starts', function (): void {
+    $project = activityProject(true);
+    try {
+        $handler = new ActivityHandler(activityDelegate(new Response(7, CallToolResult::success([]))), $project['activity']);
+        $session = new Session(new InMemorySessionStore(60));
+        foreach (['list', 'start'] as $action) {
+            $request = (new CallToolRequest('kirby_command_tasks', ['action' => $action]))->withId(7)->withMeta(['kirby-mcp/poll' => true]);
+            $handler->handle($request, $session);
+            expect(is_file($project['path']))->toBe($action === 'start');
+        }
+    } finally {
+        removeActivityProject($project['root']);
+    }
+});
+
 it('records successful resource reads without replacing cache metadata', function (): void {
     $project = activityProject(true);
 

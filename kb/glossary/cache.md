@@ -38,6 +38,7 @@ return [
   - `kirby://config/cache`
 - Discover cache-clearing CLI commands:
   - `kirby://commands` and `kirby://cli/command/clear:cache`
+- To let the user run a command themselves, open the [command dashboard](kirby://kb/scenarios%2F87-command-dashboard) with `kirby_command_tasks` and `{}`. This does not clear anything.
 - If rendered output seems stale, render with `kirby_render_page` using `noCache=true` and/or clear project caches via CLI (only when explicitly requested).
 
 ## Related terms

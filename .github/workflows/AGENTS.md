@@ -7,6 +7,7 @@ Keep GitHub Actions fast, reproducible, and aligned with local `composer` script
 ## System
 
 - `pest-tests.yml` runs Pest on PHP 8.3 and 8.5 (with Xdebug coverage), using the pinned Kirby 6 fixture and Composer's PHP 8.3 dependency platform.
+- Check the bundled MCP Apps once per matrix with `npm ci && npm run check:apps`. Changes to app sources, generated HTML or npm dependencies must trigger it.
 - `phpstan.yml` runs `composer analyse` (PHPStan on PHP 8.5 with the autoload helper fix) and uses `--error-format=github`.
 - `fix-php-code-style-issues.yml` runs Laravel Pint and auto-commits styling fixes.
 

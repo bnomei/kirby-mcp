@@ -41,6 +41,11 @@ it('reads home page content via runtime CLI', function (): void {
         expect($structured->structuredContent)->toBeArray();
         expect($structured->structuredContent)->toHaveKey('ok', true);
         expect($structured->structuredContent['content'])->toHaveKey('title', 'Home');
+        expect($structured->structuredContent['savedPagePreview'])->toBe([
+            'name' => 'kirby_render_page',
+            'arguments' => ['id' => 'home', 'noCache' => true],
+        ]);
+        expect((new RuntimeTools(canRender: false))->readPageContent())->not->toHaveKey('savedPagePreview');
     } finally {
         foreach ($install['installed'] as $relativePath) {
             $path = rtrim($commandsRoot, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR . $relativePath;
@@ -183,6 +188,7 @@ it('returns dry-run preview when confirm=false for page content update', functio
 
         expect($result)->toHaveKey('ok', false);
         expect($result)->toHaveKey('needsConfirm', true);
+        expect($result)->not->toHaveKey('savedPagePreview');
         expect($result)->toHaveKey('updatedKeys');
         expect($result['updatedKeys'])->toContain('headline');
         expect($result)->toHaveKey('page');
@@ -316,6 +322,7 @@ it('updates page content via runtime CLI (confirm=true) and restores fixture', f
         );
 
         expect($update)->toHaveKey('ok', true);
+        expect($update['savedPagePreview']['arguments'])->toBe(['id' => 'home', 'noCache' => true]);
 
         $read = $tools->readPageContent(id: 'home');
         expect($read)->toHaveKey('ok', true);

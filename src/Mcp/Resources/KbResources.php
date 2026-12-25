@@ -79,7 +79,7 @@ final class KbResources
                 continue;
             }
 
-            $lines[] = '- kirby://kb/' . $path . ' (size: ' . $size . ' bytes)';
+            $lines[] = '- kirby://kb/' . rawurlencode($path) . ' (size: ' . $size . ' bytes)';
         }
 
         $lines[] = '';
@@ -91,7 +91,7 @@ final class KbResources
         uriTemplate: 'kirby://kb/{path}',
         name: 'kb_document',
         title: 'Kirby KB Document',
-        description: 'Read a bundled KB document from kb/{path}.md (path relative to kb/, no .md).',
+        description: 'Read a bundled KB document. Encode the relative path as one URI component without .md, e.g. kirby://kb/scenarios%2F86-inline-page-preview.',
         mimeType: 'text/markdown',
     )]
     #[McpToolIndex(

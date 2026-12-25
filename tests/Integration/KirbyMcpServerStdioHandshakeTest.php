@@ -5,6 +5,16 @@ declare(strict_types=1);
 use Symfony\Component\Process\Process;
 use Composer\InstalledVersions;
 
+function allStdioTools(array $page, array $meta): array
+{
+    $tools = array_column($page['result']['tools'], null, 'name');
+    while (($cursor = $page['result']['nextCursor'] ?? null) !== null) {
+        $page = runKirbyMcpStdioRequests([['jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/list', 'params' => ['_meta' => $meta, 'cursor' => $cursor]]])[0];
+        $tools += array_column($page['result']['tools'], null, 'name');
+    }
+    return $tools;
+}
+
 it('exposes opt-in command tools with validated inputs and the existing execution policy', function (): void {
     $configPath = cmsPath() . '/.kirby-mcp/mcp.json';
     $original = is_file($configPath) ? file_get_contents($configPath) : null;
@@ -84,13 +94,7 @@ PHP);
                 'params' => ['_meta' => $meta, 'name' => $name, 'arguments' => (object) $arguments]];
         }
         $responses = runKirbyMcpStdioRequests($requests);
-        $tools = array_column($responses[0]['result']['tools'], null, 'name');
-        $cursor = $responses[0]['result']['nextCursor'] ?? null;
-        while ($cursor !== null) {
-            $page = runKirbyMcpStdioRequests([['jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/list', 'params' => ['_meta' => $meta, 'cursor' => $cursor]]])[0];
-            $tools += array_column($page['result']['tools'], null, 'name');
-            $cursor = $page['result']['nextCursor'] ?? null;
-        }
+        $tools = allStdioTools($responses[0], $meta);
         expect($tools)->toHaveKeys(['custom_probe', 'custom_write'])
             ->and($tools['custom_write']['inputSchema']['required'])->toContain('allowWrite');
         expect($responses[1]['result']['structuredContent']['mcpJson'])->toBe([
@@ -118,6 +122,64 @@ PHP);
         if ($createdDirectory) {
             rmdir(dirname($commandPath));
         }
+    }
+});
+
+it('links render calls to one fixed MCP App with only configured asset origins', function (): void {
+    $path = cmsPath() . '/.kirby-mcp/mcp.json';
+    $original = is_file($path) ? file_get_contents($path) : null;
+    $uri = 'ui://kirby/page-preview';
+    $environment = cmsPath() . '/site/config/config.preview.example.test.php';
+    $meta = [
+        'io.modelcontextprotocol/protocolVersion' => '2026-07-28',
+        'io.modelcontextprotocol/clientCapabilities' => new stdClass(),
+        'io.modelcontextprotocol/clientInfo' => ['name' => 'tests', 'version' => 'dev'],
+    ];
+    try {
+        file_put_contents($environment, <<<'PHP'
+<?php
+throw new RuntimeException('Inactive configuration must not run');
+return [
+    'url' => ['https://site.test/en', 'https://de.example.test/de', 'http://localhost:8081/site', '*', 'https://user@example.test'],
+    'plugin' => ['url' => 'https://not-the-site.test'],
+];
+PHP);
+        file_put_contents($path, json_encode(['cli' => ['deny' => ['clear:cache']], 'preview' => ['assetOrigins' => [
+            'https://site.test', 'http://localhost:8000', '*', 'https://site.test/path', 'data:',
+        ]]], JSON_THROW_ON_ERROR));
+        $guide = 'kirby://kb/scenarios%2F86-inline-page-preview';
+        [$list, $read, $dynamic, $index, $recipe, $tasks, $file] = runKirbyMcpStdioRequests([
+            ['jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/list', 'params' => ['_meta' => $meta]],
+            ['jsonrpc' => '2.0', 'id' => 2, 'method' => 'resources/read', 'params' => ['_meta' => $meta, 'uri' => $uri]],
+            ['jsonrpc' => '2.0', 'id' => 3, 'method' => 'resources/read', 'params' => ['_meta' => $meta, 'uri' => $uri . '/about']],
+            ['jsonrpc' => '2.0', 'id' => 4, 'method' => 'resources/read', 'params' => ['_meta' => $meta, 'uri' => 'kirby://kb']],
+            ['jsonrpc' => '2.0', 'id' => 5, 'method' => 'resources/read', 'params' => ['_meta' => $meta, 'uri' => $guide]],
+            ['jsonrpc' => '2.0', 'id' => 6, 'method' => 'resources/read', 'params' => ['_meta' => $meta, 'uri' => 'ui://kirby/command-tasks']],
+            ['jsonrpc' => '2.0', 'id' => 7, 'method' => 'resources/read', 'params' => ['_meta' => $meta, 'uri' => 'ui://kirby/file-preview']],
+        ]);
+        expect($index['result']['contents'][0]['text'])->toContain($guide)
+            ->and($recipe['result']['contents'][0]['text'])->toContain('kirby_render_page', 'savedPagePreview.arguments');
+        $tools = allStdioTools($list, $meta);
+        $app = $read['result']['contents'][0];
+        expect($tools['kirby_preview_file']['_meta']['ui']['resourceUri'])->toBe('ui://kirby/file-preview')
+            ->and($file['result']['contents'][0]['mimeType'])->toBe('text/html;profile=mcp-app')
+            ->and($file['result']['contents'][0]['text'])->toContain('ui/initialize', 'kirby_preview_file', 'kirby_list_files');
+        expect($tools['kirby_list_children']['inputSchema']['properties']['parent']['properties']['id']['type'])->toBe('string');
+        expect($tools['kirby_command_tasks']['_meta']['ui']['resourceUri'])->toBe('ui://kirby/command-tasks')
+            ->and($tasks['result']['contents'][0]['mimeType'])->toBe('text/html;profile=mcp-app')
+            ->and($tasks['result']['contents'][0]['text'])->toContain('ui/initialize', 'kirby_command_tasks', 'uuid:duplicates')
+            ->not->toContain('clear:cache', 'mcp:render');
+        expect($tools['kirby_render_page']['_meta']['ui']['resourceUri'])->toBe($uri)
+            ->and($app['uri'])->toBe($uri)
+            ->and($app['mimeType'])->toBe('text/html;profile=mcp-app')
+            ->and($app['_meta']['ui']['csp']['resourceDomains'])->toBe([
+                'https://site.test', 'http://localhost:8000', 'https://de.example.test', 'http://localhost:8081', 'https://preview.example.test',
+            ])
+            ->and($app['text'])->toContain('ui/initialize', 'kirby_render_page')
+            ->and($dynamic)->toHaveKey('error');
+    } finally {
+        unlink($environment);
+        $original === null ? unlink($path) : file_put_contents($path, $original);
     }
 });
 

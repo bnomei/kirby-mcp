@@ -5,6 +5,15 @@ The format is based on Keep a Changelog and this project adheres to Semantic Ver
 
 ## [Unreleased]
 
+## [6.10.0] - 2026-12-25
+
+- Preview saved pages inline with `kirby_render_page` in clients that support MCP Apps. Select a page by path, UUID or site URL, choose a language and jump to a section with `#anchor`. The preview disables scripts and forms. Styles and images need a configured origin the client can reach.
+- Add `kirby_preview_file` to show an attachment by path or UUID. Try an image ratio and focal point without changing the file, play audio or video, or inspect metadata for other files. Both previews suggest permitted paths in clients that allow app tool calls.
+- Run, track and cancel allowlisted, non-interactive Kirby CLI commands with `kirby_command_tasks`. The dashboard shows progress and results without storing arguments or terminal output. Background commands require a Unix PHP CLI with `pcntl` and `posix`. These are regular tool calls, not the MCP Tasks extension.
+- Include a `savedPagePreview` follow-up on page reads and confirmed content updates when rendering is permitted. Add knowledge base guides for inline reviews and command tracking, and prefer exact title words when search scores tie.
+- Fix a race that could drop the first resource update when another HTTP worker published it immediately after subscription acknowledgment.
+- Refresh dependencies and test fixtures for Kirby 6.0.4. Keep PHP 8.3+ and Kirby 6 support. Run `vendor/bin/kirby-mcp update` after upgrading to refresh installed runtime commands.
+
 ## [6.9.0] - 2026-12-14
 
 - Report an optional `blueprintSchema` hint in `kirby_info` and `kirby://info` when the host project has a readable Kirby 6 blueprint schema declaring JSON Schema draft 2020-12. Detection respects Composer vendor directory overrides and checks the file on each request.

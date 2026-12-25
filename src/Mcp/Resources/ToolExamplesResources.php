@@ -25,7 +25,7 @@ final class ToolExamplesResources
         uri: 'kirby://tool-examples',
         name: 'tool-examples',
         title: 'Tool Examples',
-        description: 'Curated usage examples for Kirby MCP tools with stricter inputs or confirm flows.',
+        description: 'Copy-ready examples for inline page previews, content updates and CLI calls.',
         mimeType: 'application/json',
         annotations: new Annotations(
             audience: [Role::Assistant],
@@ -33,7 +33,7 @@ final class ToolExamplesResources
         ),
     )]
     #[McpToolIndex(
-        whenToUse: 'Use to see safe, copy-ready examples for Kirby MCP tools that require confirmations or strict input shapes.',
+        whenToUse: 'See examples of section previews, confirmed updates and CLI arguments.',
         keywords: [
             'examples' => 120,
             'tool' => 80,
@@ -82,6 +82,21 @@ final class ToolExamplesResources
                 'notes' => 'The data argument must be a JSON object mapping field keys to values (not an array). Pass the object directly; a JSON-encoded string is accepted for compatibility. Read kirby://field/{type}/update-schema first, then set payloadValidatedWithFieldSchemas=true.',
             ],
             [
+                'tool' => 'kirby_render_page',
+                'description' => 'Show one saved page or section in the conversation when visual review helps.',
+                'examples' => [
+                    [
+                        'summary' => 'Review the Starterkit Photography page after a save.',
+                        'args' => ['id' => 'photography', 'noCache' => true],
+                    ],
+                    [
+                        'summary' => 'Show a German section if the site uses de and the rendered element has id="contact".',
+                        'args' => ['id' => 'about#contact', 'language' => 'de'],
+                    ],
+                ],
+                'notes' => 'Reuse savedPagePreview.arguments when present. A dry run or pending edit is not rendered. See kirby://kb/scenarios%2F86-inline-page-preview.',
+            ],
+            [
                 'tool' => 'kirby_run_cli_command',
                 'description' => 'Run a safe, read-only Kirby CLI command.',
                 'examples' => [
@@ -103,6 +118,15 @@ final class ToolExamplesResources
                     ],
                 ],
                 'notes' => 'Prefer kirby://commands and kirby://cli/command/{command} for discovery and usage details.',
+            ],
+            [
+                'tool' => 'kirby_command_tasks',
+                'description' => 'Track longer Kirby commands inline when only their status matters.',
+                'examples' => [
+                    ['summary' => 'Open the task view without running a command.', 'args' => ['action' => 'list']],
+                    ['summary' => 'Start a duplicate UUID check once.', 'args' => ['action' => 'start', 'command' => 'uuid:duplicates']],
+                ],
+                'notes' => 'List lets the user run a command. Start also opens the dashboard. Poll with action=get and the returned taskId. For the actual report choose kirby_run_cli_command up front. See kirby://kb/scenarios%2F87-command-dashboard.',
             ],
             [
                 'tool' => 'kirby_update_file_content',

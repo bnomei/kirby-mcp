@@ -3,11 +3,13 @@
 declare(strict_types=1);
 
 use Bnomei\KirbyMcp\Mcp\Http\HttpAuthScopes;
+use Bnomei\KirbyMcp\Mcp\Http\RemoteTokenValidator;
 use Bnomei\KirbyMcp\Mcp\Http\SharedTokenValidator;
 use Bnomei\KirbyMcp\Mcp\HttpMcpHandler;
 use Bnomei\KirbyMcp\Mcp\ServerFactory;
 use Bnomei\KirbyMcp\Mcp\Subscription\FileNotificationBus;
 use Bnomei\KirbyMcp\Mcp\Tools\RuntimeTools;
+use Bnomei\KirbyMcp\Project\KirbyMcpHttpToken;
 use GuzzleHttp\Psr7\HttpFactory;
 use Mcp\Schema\JsonRpc\Error;
 use Mcp\Schema\Notification\ResourceUpdatedNotification;
@@ -99,7 +101,7 @@ function kirbyMcpStatelessRequest(
     ?string $name = null,
     array|object $capabilities = new stdClass(),
 ): ServerRequestInterface {
-    $params['_meta'] = [
+    $params['_meta'] = ($params['_meta'] ?? []) + [
         'io.modelcontextprotocol/protocolVersion' => '2026-07-28',
         'io.modelcontextprotocol/clientCapabilities' => $capabilities,
         'io.modelcontextprotocol/clientInfo' => ['name' => 'tests', 'version' => 'dev'],
@@ -129,6 +131,70 @@ function kirbyMcpStatelessDecode(ResponseInterface $response): array
 
     return $payload;
 }
+
+it('tracks only the caller’s Kirby commands across stateless requests without retaining output', function (): void {
+    $root = kirbyMcpStatelessRoot();
+    $previous = getenv('KIRBY_MCP_PROJECT_ROOT');
+    putenv('KIRBY_MCP_PROJECT_ROOT=' . $root);
+    mkdir($root . '/vendor/bin', 0700, true);
+    file_put_contents($root . '/vendor/bin/kirby', <<<'PHP'
+<?php
+echo 'private output';
+if ($argv[1] === 'help' && ($argv[2] ?? null) === 'private argument') {
+    touch('started');
+    sleep(12);
+}
+exit(7);
+PHP);
+    $handler = new HttpMcpHandler(new ServerFactory(), new FileSessionStore($root . '/sessions'), tokenValidator: new RemoteTokenValidator([
+        KirbyMcpHttpToken::fromPlainText('one', 'first', 'alice', [HttpAuthScopes::EXECUTE]),
+        KirbyMcpHttpToken::fromPlainText('two', 'second', 'bob', [HttpAuthScopes::EXECUTE]),
+    ]), projectRoot: $root);
+    $call = static function (array $args, string $token = 'first', array $meta = []) use ($handler): array {
+        $request = kirbyMcpStatelessRequest(new HttpFactory(), 'tools/call', 1, ['name' => 'kirby_command_tasks', 'arguments' => (object)$args, '_meta' => $meta], 'kirby_command_tasks');
+        return kirbyMcpStatelessDecode($handler->handle($request->withHeader('Authorization', 'Bearer ' . $token)))['result'];
+    };
+    try {
+        foreach (['mcp:render', 'make:page', 'version;help', 'unknown'] as $command) {
+            expect($call(['action' => 'start', 'command' => $command])['isError'])->toBeTrue();
+        }
+        expect($call(['action' => 'start', 'command' => 'uuid:duplicates', 'arguments' => ['--fix']])['isError'])->toBeTrue();
+        expect($call([])['structuredContent']['tasks'])->toBe([]);
+        $start = $call(['action' => 'start', 'command' => 'help', 'arguments' => ['private argument']]);
+        $task = $start['structuredContent']['task'];
+        expect($start['resultType'])->toBe('complete')->and($task['status'])->toBe('working');
+        $id = $task['taskId'];
+        $deadline = microtime(true) + 5;
+        while (!is_file($root . '/started') && microtime(true) < $deadline) {
+            usleep(50000);
+        }
+        expect(is_file($root . '/started'))->toBeTrue()
+            ->and($call([], 'second')['structuredContent']['tasks'])->toBe([])
+            ->and($call(['action' => 'cancel', 'taskId' => $id], 'second')['isError'])->toBeTrue();
+        $call(['action' => 'cancel', 'taskId' => $id]);
+        $other = $call(['action' => 'start', 'command' => 'version'])['structuredContent']['task'];
+        $deadline = microtime(true) + 5;
+        do {
+            usleep(100000);
+            $rows = $call([])['structuredContent'];
+        } while (in_array('working', array_column($rows['tasks'], 'status'), true) && microtime(true) < $deadline);
+        $single = $call(['action' => 'get', 'taskId' => $other['taskId']])['structuredContent'];
+        expect(array_column($rows['tasks'], 'status'))->toBe(['completed', 'cancelled'])
+            ->and($single['tasks'])->toBe([$single['task']])
+            ->and($single['task']['result'])->toMatchArray(['isError' => true, 'exitCode' => 7])
+            ->and(json_encode($rows))->not->toContain('private', 'stdout', 'stderr', 'owner')
+            ->and(file_get_contents($root . '/.kirby-mcp/tasks/state.json'))->not->toContain('private');
+        $app = ['kirby-mcp/app' => true];
+        $view = $call([], meta: $app)['structuredContent'];
+        $poll = $app + ['kirby-mcp/revision' => $rows['revision']];
+        expect($view['tasks'])->toBe($rows['tasks'])
+            ->and($call(['action' => 'list'], meta: $poll)['structuredContent'])->toMatchArray(['unchanged' => true, 'tasks' => []])
+            ->and($call([], 'second', $poll)['structuredContent'])->not->toHaveKey('unchanged');
+    } finally {
+        putenv($previous === false ? 'KIRBY_MCP_PROJECT_ROOT' : 'KIRBY_MCP_PROJECT_ROOT=' . $previous);
+        removeKirbyMcpStatelessRoot($root);
+    }
+})->skip(!function_exists('pcntl_fork') || !function_exists('posix_setsid'), 'Requires Unix CLI workers');
 
 it('serves discover and tools without a session while enforcing modern headers and scopes', function (): void {
     $root = kirbyMcpStatelessRoot();
@@ -166,6 +232,15 @@ it('serves discover and tools without a session while enforcing modern headers a
             ->and($toolPayload)->not()->toHaveKey('error')
             ->and($toolPayload['result']['resultType'] ?? null)->toBe('complete')
             ->and(array_column($resourceLinks, 'uri'))->toContain('kirby://section/pages');
+
+        $uri = 'ui://kirby/page-preview';
+        $preview = kirbyMcpStatelessRequest($factory, 'resources/read', 30, ['uri' => $uri], $uri);
+        expect($handler->handle($preview)->getStatusCode())->toBe(403);
+        $runtime = kirbyMcpStatelessHandler($root, new SharedTokenValidator('local-secret', [HttpAuthScopes::RUNTIME]));
+        $app = kirbyMcpStatelessDecode($runtime->handle($preview))['result'];
+        expect($app['contents'][0]['_meta']['ui'])->not->toHaveKey('csp')
+            ->and($app['ttlMs'])->toBe(0)
+            ->and($app['cacheScope'])->toBe('private');
 
         $bundledRead = $handler->handle(kirbyMcpStatelessRequest(
             $factory,
@@ -400,6 +475,11 @@ it('streams resource updates published by a separate HTTP notification bus insta
             ->and($response->getHeaderLine('Content-Type'))->toStartWith('text/event-stream')
             ->and($response->getHeaderLine('Mcp-Session-Id'))->toBe('');
 
+        $publisher = new FileNotificationBus($root);
+        $publisher->activate();
+        // The new listener must not replay this earlier update.
+        $publisher->publish(new ResourceUpdatedNotification('kirby://page/content/home'));
+
         // Capture stdout at the process boundary: the SDK flushes PHP output
         // buffers while emitting SSE, so ob_get_clean() cannot retain the stream.
         $process = new Process([
@@ -430,19 +510,17 @@ PHP,
                 $factory,
                 'subscriptions/listen',
                 9,
-                ['notifications' => ['resourceSubscriptions' => ['kirby://site/content']]],
+                ['notifications' => ['resourceSubscriptions' => ['kirby://site/content', 'kirby://page/content/home']]],
             )->getBody(),
         ], dirname(__DIR__, 2), timeout: 10);
         $published = false;
         $received = '';
-        $process->run(static function (string $type, string $output) use ($root, &$published, &$received): void {
+        $process->run(static function (string $type, string $output) use ($publisher, &$published, &$received): void {
             if ($type !== Process::OUT) {
                 return;
             }
             $received .= $output;
             if (!$published && str_contains($received, 'notifications/subscriptions/acknowledged')) {
-                $publisher = new FileNotificationBus($root);
-                $publisher->activate();
                 $publisher->publish(new ResourceUpdatedNotification('kirby://site/content'));
                 $published = true;
             }
@@ -452,8 +530,8 @@ PHP,
         expect($process->getExitCode())->toBe(0, $process->getErrorOutput())
             ->and($published)->toBeTrue()
             ->and($stream)->toContain('notifications/subscriptions/acknowledged')
-            ->and($stream)->toContain('notifications/resources/updated')
-            ->and($stream)->toContain('kirby://site/content')
+            ->and(substr_count($stream, 'notifications/resources/updated'))->toBe(1)
+            ->and($stream)->toContain('"uri":"kirby://site/content"')
             ->and($stream)->toContain('"resultType":"complete"');
     } finally {
         removeKirbyMcpStatelessRoot($root);

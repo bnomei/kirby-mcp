@@ -4,6 +4,9 @@ on:
   workflow_dispatch:
   push:
     paths:
+      - 'apps/**'
+      - 'src/Mcp/Resources/*.min.html'
+      - 'package*.json'
       - '**.php'
       - 'composer.lock'
       - 'composer.json'
@@ -12,6 +15,9 @@ on:
       - '.github/workflows/pest-tests.yml'
   pull_request:
     paths:
+      - 'apps/**'
+      - 'src/Mcp/Resources/*.min.html'
+      - 'package*.json'
       - '**.php'
       - 'composer.lock'
       - 'composer.json'
@@ -29,6 +35,10 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
+      - name: Check bundled MCP Apps
+        if: matrix.php == '8.3'
+        run: npm ci && npm run check:apps
 
       - name: Setup PHP
         uses: shivammathur/setup-php@v2

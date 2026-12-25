@@ -1,0 +1,604 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Kirby Page Preview</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        --border: light-dark(#e0e0e0, #4d4d4d);
+        --focus: 2px solid hsl(210 65% 63%);
+        --muted: light-dark(#737373, #ccc);
+        font-family:
+          -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif, 'Apple Color Emoji',
+          'Segoe UI Emoji', 'Segoe UI Symbol';
+      }
+      body {
+        margin: 0;
+        font-size: 0.875rem;
+        color: light-dark(black, white);
+        background: light-dark(#f0f0f0, #262626);
+      }
+      #controls {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        padding: 0.75rem;
+        border-bottom: 1px solid var(--border);
+      }
+      svg {
+        fill: currentColor;
+        width: 1rem;
+        height: 1rem;
+        flex: none;
+      }
+      #kirby {
+        width: 1.75rem;
+        height: 1.75rem;
+        margin-right: 0.25rem;
+      }
+      input,
+      button {
+        font: inherit;
+        color: inherit;
+        padding: 0 0.5rem;
+        height: 2.25rem;
+        box-sizing: border-box;
+        border-radius: 0.25rem;
+        border: 0;
+      }
+      input {
+        min-width: 0;
+        background: light-dark(white, #363636);
+        outline: 1px solid var(--border);
+      }
+      input::placeholder {
+        color: #999;
+      }
+      input:focus,
+      button:focus-visible {
+        outline: var(--focus);
+      }
+      #path,
+      #locale {
+        position: relative;
+      }
+      #path {
+        flex: 1;
+        min-width: 0;
+      }
+      #page {
+        width: 100%;
+      }
+      #ghost {
+        position: absolute;
+        inset: 0 0.5rem;
+        overflow: hidden;
+        pointer-events: none;
+        white-space: pre;
+        line-height: 2.25rem;
+        color: #999;
+      }
+      #prefix {
+        visibility: hidden;
+      }
+      #suffix:not(:empty) {
+        display: inline-block;
+        pointer-events: auto;
+        cursor: pointer;
+      }
+      #language {
+        width: 5.25rem;
+        padding-right: 2rem;
+      }
+      #locale svg {
+        position: absolute;
+        top: 0.625rem;
+        right: 0.5rem;
+        pointer-events: none;
+      }
+      button {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.5rem;
+        cursor: pointer;
+        background: transparent;
+        white-space: nowrap;
+      }
+      #render,
+      #open:hover {
+        background: light-dark(#e0e0e0, #1c1c1c);
+      }
+      button:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+      }
+      #render:enabled:hover {
+        background: light-dark(#d9d9d9, #111);
+      }
+      #status:not(:empty) {
+        padding: 0.75rem;
+        color: var(--muted);
+        overflow-wrap: anywhere;
+      }
+      iframe {
+        display: block;
+        width: 100%;
+        height: 500px;
+        border: 0;
+        background: white;
+      }
+      [hidden] {
+        display: none;
+      }
+      @media (max-width: 40rem) {
+        #open span {
+          display: none;
+        }
+        #open {
+          width: 2.25rem;
+        }
+      }
+      @media (max-width: 30rem) {
+        #controls {
+          padding: 0.5rem;
+          gap: 0.25rem;
+        }
+        #kirby {
+          margin: 0;
+          width: 1.5rem;
+        }
+        #locale svg,
+        #render span {
+          display: none;
+        }
+        #language {
+          width: 3.25rem;
+          padding-right: 0.5rem;
+        }
+        #render {
+          width: 2.25rem;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <!-- Kirby Panel mark and compact adaptations of its Remix Icon controls (Apache 2.0). -->
+    <div id="controls" role="group" aria-label="Page preview">
+      <svg id="kirby" role="img" aria-label="Kirby" viewBox="0 0 24 24">
+        <path
+          fill-rule="evenodd"
+          d="M21.5 6.5 12 1 2.5 6.5v11L12 23l9.5-5.5zM19.656 7.625 12 3.25 4.344 7.625v8.75L12 20.75l7.656-4.375z"
+        />
+        <path d="M16 12.35 13.5 13.85V14H16v2H8v-2h2.55v-.15L8 12.35V9.8l4 2.35 4-2.35z" />
+      </svg>
+      <div id="path">
+        <input
+          id="page"
+          aria-label="Page ID, UUID or URL, optionally with #anchor"
+          aria-autocomplete="inline"
+          aria-describedby="hint"
+          placeholder="Page ID, UUID or URL"
+          spellcheck="false"
+          autocomplete="off"
+          autocapitalize="off"
+        />
+        <div id="ghost" aria-hidden="true"><span id="prefix"></span><span id="suffix"></span></div>
+        <span id="hint" hidden>Tap the suggestion or press Tab to accept it, then Enter to render.</span>
+      </div>
+      <!-- page only -->
+      <div id="locale">
+        <input id="language" aria-label="Language code" placeholder="Lang" spellcheck="false" />
+        <svg aria-hidden="true" viewBox="0 0 24 24">
+          <path
+            fill-rule="evenodd"
+            d="M6 2h2v2h4v7H8v3H6v-3H2V4h4zM4 6v3h2V6zm4 0v3h2V6zm8 4h2l4.4 11h-2.16l-1.2-3h-4.08l-1.2 3H11.6zm1 2.88L15.75 16h2.5zM3 15h2v2a2 2 0 0 0 2 2h3v2H7a4 4 0 0 1-4-4zM14 3h3a4 4 0 0 1 4 4v2h-2V7a2 2 0 0 0-2-2h-3z"
+          />
+        </svg>
+      </div>
+      <!-- end -->
+      <button id="render" aria-label="Render" title="Render" disabled>
+        <svg aria-hidden="true" viewBox="0 0 24 24">
+          <path
+            fill-rule="evenodd"
+            d="M1.18 12a11 11 0 0 1 21.64 0 11 11 0 0 1-21.64 0zm2.04 0a9 9 0 0 0 17.56 0 9 9 0 0 0-17.56 0zM7.5 12a4.5 4.5 0 1 1 9 0 4.5 4.5 0 1 1-9 0zm2 0a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0z"
+          />
+        </svg>
+        <span>Render</span>
+      </button>
+      <!-- page only -->
+      <button id="open" type="button" aria-label="Open in browser" title="Open in browser" hidden>
+        <svg aria-hidden="true" viewBox="0 0 24 24">
+          <path
+            d="M10 6v2H5v11h11v-5h2v6a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1zM21 3v8h-2V6.414l-7.793 7.793-1.414-1.414L17.586 5H13V3z"
+          />
+        </svg>
+        <span>Open in browser</span>
+      </button>
+      <!-- end -->
+    </div>
+    <div role="status" id="status">Waiting for Kirby…</div>
+    <main></main>
+    <script>
+      const origins = __ASSET_ORIGINS__;
+      const controls = document.querySelector('#controls');
+      const page = document.querySelector('#page');
+      const ghost = document.querySelector('#ghost');
+      const prefix = document.querySelector('#prefix');
+      const suffix = document.querySelector('#suffix');
+      const language = document.querySelector('#language');
+      const render = document.querySelector('#render');
+      const openButton = document.querySelector('#open');
+      const status = document.querySelector('#status');
+      const preview = document.querySelector('main');
+      let capabilities, pageUrl, pending, timer, currentId;
+      let serial = 0;
+      let activeParent, openRequest, lookup;
+      const budget = new Map();
+      const children = new Map();
+      const requests = new Map();
+
+      function send(message) {
+        if (message.method === 'tools/call') message.params._meta = { 'kirby-mcp/app': true };
+        window.parent.postMessage({ jsonrpc: '2.0', ...message }, '*');
+      }
+
+      function clearSuggestion() {
+        clearTimeout(lookup);
+        activeParent = null;
+        prefix.textContent = suffix.textContent = '';
+      }
+
+      function loadPaths(parent, files = false) {
+        const key = files ? ':' + parent : parent;
+        const list = children.get(key) || { paths: [] };
+        if (list.loading || list.cursor === null || budget.get(key) === 0) return;
+        budget.set(key, (budget.get(key) ?? 3) - 1);
+        const args = { parent: parent ? { type: 'page', id: parent.slice(0, -1) } : { type: 'site' }, limit: 100 };
+        if (list.cursor) args.cursor = list.cursor;
+        list.loading = true;
+        children.set(key, list);
+        const id = ++serial;
+        const timeout = setTimeout(() => {
+          requests.delete(id);
+          list.loading = false;
+          budget.set(key, 0);
+        }, 15000);
+        requests.set(id, { parent, key, files, timeout });
+        send({
+          id,
+          method: 'tools/call',
+          params: { name: files ? 'kirby_list_files' : 'kirby_list_children', arguments: args },
+        });
+      }
+
+      function suggest(edit = true) {
+        if (edit) budget.clear();
+        clearSuggestion();
+        const value = page.value.replace(/^\//, '');
+        if (
+          document.activeElement !== page ||
+          page.readOnly ||
+          !value ||
+          /[:?#]/.test(value) ||
+          page.selectionStart !== page.value.length ||
+          page.selectionEnd !== page.value.length
+        )
+          return;
+        const parent = value.slice(0, value.lastIndexOf('/') + 1);
+        activeParent = parent;
+        const list = children.get(parent);
+        const files = FILE_MODE && children.get(':' + parent);
+        const match =
+          files?.paths?.find((path) => path.startsWith(value)) || list?.paths.find((path) => path.startsWith(value));
+        if (match) {
+          prefix.textContent = page.value;
+          suffix.textContent = match.slice(value.length);
+          ghost.scrollLeft = page.scrollLeft;
+          return;
+        }
+        const lookupBranch = () => {
+          if (!list?.cursor || list.paths.at(-1) < value) loadPaths(parent);
+          if (FILE_MODE && (!files?.cursor || files.paths.at(-1) < value)) loadPaths(parent, true);
+        };
+        if (!edit || value === parent) lookupBranch();
+        else lookup = setTimeout(lookupBranch, 100);
+      }
+      page.onfocus = () => {
+        if (!page.readOnly && !children.has('')) loadPaths('');
+        if (FILE_MODE && !page.readOnly && !children.has(':')) loadPaths('', true);
+      };
+      page.oninput = () => suggest();
+      page.onselectionchange = () => {
+        if (page.selectionStart !== page.value.length) clearSuggestion();
+      };
+      page.onblur = clearSuggestion;
+      page.onscroll = () => {
+        ghost.scrollLeft = page.scrollLeft;
+      };
+
+      function state(message, busy = false) {
+        clearSuggestion();
+        openRequest = null;
+        clearTimeout(timer);
+        pending = null;
+        if (FILE_MODE) {
+          const media = preview.querySelector('audio,video');
+          if (media) {
+            media.pause();
+            media.removeAttribute('src');
+            media.load();
+          }
+        }
+        preview.replaceChildren();
+        if (!FILE_MODE) openButton.hidden = true;
+        status.textContent = message;
+        render.disabled = busy || !capabilities?.serverTools;
+        page.readOnly = render.disabled;
+        if (!FILE_MODE) language.readOnly = render.disabled;
+        if (busy) timer = setTimeout(() => state('Kirby did not respond. Try again.'), 65000);
+      }
+
+      function payload(result) {
+        let data = result?.structuredContent;
+        const text = result?.content?.[0]?.text;
+        if (!data && text) {
+          try {
+            data = JSON.parse(text);
+          } catch {
+            return { message: text };
+          }
+        }
+        return data;
+      }
+
+      function showFile(data, result) {
+        state('');
+        const { file, original, crop, ratio, focus } = data;
+        page.value = file.pathId;
+        const info = document.createElement('div');
+        info.style.cssText =
+          'padding:.75rem;color:var(--muted);overflow-wrap:anywhere;line-height:1.6;font-size:.8125rem';
+        const title = document.createElement('strong');
+        title.textContent = file.filename;
+        title.style.color = 'light-dark(black,white)';
+        const size =
+          file.size < 1024
+            ? file.size + ' B'
+            : file.size < 1048576
+              ? Math.round(file.size / 1024) + ' KB'
+              : (file.size / 1048576).toFixed(1) + ' MB';
+        const labels = [size];
+        if (original) {
+          const dimensions = (d) => `${d.width} × ${d.height}`;
+          labels.push(dimensions(original));
+          if (crop && dimensions(crop) !== dimensions(original)) labels.push('Crop ' + dimensions(crop));
+          if (ratio) labels.push(ratio);
+          else labels.push('Original ' + Number((original.width / original.height).toFixed(2)) + ':1');
+          if (focus) labels.push('Focus ' + focus);
+        } else labels.push(file.mime);
+        info.append(title, ' · ' + labels.map((label) => label.replaceAll(' ', '\u00a0')).join(' · '));
+        preview.append(info);
+        const image = result.content?.find((item) => item.type === 'image' && item.mimeType === 'image/jpeg');
+        let media;
+        if (image) {
+          media = new Image();
+          media.alt = data.alt || file.filename;
+          const aspect = ratio ? ratio.split(/[:/]/) : [original.width, original.height];
+          media.style.cssText = `width:min(100%,${(500 * aspect[0]) / aspect[1]}px);aspect-ratio:${aspect[0]}/${aspect[1]};object-fit:cover`;
+          // CSS positions the overflow, while Kirby reports offsets in original pixels.
+          if (crop) {
+            const x = (100 * crop.x1) / (original.width - crop.width || 1);
+            const y = (100 * crop.y1) / (original.height - crop.height || 1);
+            media.style.objectPosition = `${x}% ${y}%`;
+          }
+          media.src = 'data:image/jpeg;base64,' + image.data;
+        } else if (['video', 'audio'].includes(file.type)) {
+          const url = URL.canParse(file.url, origins[0]) && new URL(file.url, origins[0]);
+          if (
+            !url ||
+            url.username ||
+            url.password ||
+            !origins.some((origin) => new URL(origin).origin === url.origin)
+          ) {
+            status.textContent = 'Playback needs a reachable site URL in preview.assetOrigins.';
+            return;
+          }
+          media = document.createElement(file.type);
+          media.controls = true;
+          media.preload = 'metadata';
+          media.style.cssText = 'width:100%;max-height:500px';
+          media.src = url.href;
+        } else {
+          status.textContent = 'No inline preview for this file.';
+          return;
+        }
+        media.style.display = 'block';
+        media.style.margin = 'auto';
+        media.onerror = () => {
+          if (media.isConnected)
+            status.textContent = 'Unable to load this preview. Check the file format and site access.';
+        };
+        preview.prepend(media);
+      }
+
+      function show(result) {
+        const data = payload(result);
+        if (result?.isError || !data?.ok)
+          return state(data?.error?.message || data?.message || data?.parseError || 'Could not load the preview.');
+        if (FILE_MODE) return showFile(data, result);
+        currentId = data.page.id;
+        const url = data.page.url;
+        const hash = url?.includes('#') ? url.slice(url.indexOf('#')) : '';
+        page.value = currentId + hash;
+        language.value = data.language || '';
+        if (data.contentType !== 'html')
+          return state('Only HTML can be previewed. See the tool result for this representation.');
+        if (data.truncated)
+          return state(
+            pending !== null
+              ? 'This page exceeds the 512 KiB preview limit.'
+              : capabilities.serverTools
+                ? 'The HTML was truncated. Render again to request up to 512 KiB.'
+                : 'The HTML was truncated. Increase maxChars in the tool call.',
+          );
+        if (!data.html?.trim()) return state('Kirby returned an empty page.');
+        state('');
+        pageUrl = url && URL.canParse(url, origins[0]) ? new URL(url, origins[0]) : null;
+        if (!['https:', 'http:'].includes(pageUrl?.protocol) || pageUrl.username || pageUrl.password) pageUrl = null;
+        openButton.hidden = !pageUrl || !capabilities.openLinks;
+
+        // The host enforces its own CSP. Narrow it again for the untrusted snapshot.
+        const sources = origins.join(' ');
+        const base = document.createElement('base');
+        if (pageUrl && origins.some((origin) => new URL(origin).origin === pageUrl.origin)) base.href = pageUrl.href;
+        const frame = document.createElement('iframe');
+        frame.title = `Preview of ${page.value}`;
+        // Same-origin lets the viewer inspect failed assets. Never grant scripts or forms.
+        frame.sandbox = 'allow-same-origin';
+        frame.referrerPolicy = 'no-referrer';
+        frame.onload = () => {
+          const doc = frame.contentDocument;
+          if (!doc || !frame.isConnected) return;
+          if (hash) {
+            let anchor = hash.slice(1);
+            try {
+              anchor = decodeURIComponent(anchor);
+            } catch {
+              // A literal percent sign can also be part of an element ID.
+            }
+            const target = doc.getElementById(anchor) || [...doc.anchors].find((link) => link.name === anchor);
+            target?.scrollIntoView({ block: 'start', behavior: 'instant' });
+          }
+          const warn = () => {
+            if (frame.isConnected)
+              status.textContent = 'Some assets could not load. Check preview.assetOrigins and site access.';
+          };
+          doc.addEventListener('error', warn, true);
+          if (
+            [...doc.images].some((img) => img.complete && !img.naturalWidth) ||
+            [...doc.querySelectorAll('link[rel~="stylesheet"]')].some((link) => !link.sheet)
+          )
+            warn();
+        };
+        frame.srcdoc = `<!doctype html><html inert><meta name="referrer" content="no-referrer">
+          <meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri ${sources || "'none'"}; form-action 'none'; style-src 'unsafe-inline' ${sources}; img-src data: ${sources}; font-src data: ${sources}; media-src data: ${sources}">
+          ${base.outerHTML}${data.html}`;
+        preview.append(frame);
+      }
+
+      function acceptSuggestion(event) {
+        event.preventDefault();
+        page.value += suffix.textContent;
+        clearSuggestion();
+        if (FILE_MODE && page.value.endsWith('/')) suggest();
+      }
+      suffix.onpointerdown = (event) => {
+        if (event.button === 0) acceptSuggestion(event);
+      };
+      controls.onkeydown = (event) => {
+        if (
+          event.target === page &&
+          !event.isComposing &&
+          !event.shiftKey &&
+          event.key === 'Tab' &&
+          suffix.textContent
+        ) {
+          acceptSuggestion(event);
+        }
+        if (event.key === 'Escape') clearSuggestion();
+        if (event.key === 'Enter' && !event.isComposing && event.target instanceof HTMLInputElement) render.click();
+      };
+      render.onclick = () => {
+        if (render.disabled) return;
+        state('Rendering…', true);
+        pending = ++serial;
+        const value = page.value.trim();
+        const id = value.startsWith('#') && currentId ? currentId + value : value.replace(/^\//, '');
+        const args = FILE_MODE ? { id } : { id, maxChars: 524288, noCache: true };
+        if (!FILE_MODE && language.value.trim()) args.language = language.value.trim();
+        send({
+          id: pending,
+          method: 'tools/call',
+          params: { name: FILE_MODE ? 'kirby_preview_file' : 'kirby_render_page', arguments: args },
+        });
+      };
+      if (!FILE_MODE)
+        openButton.onclick = () => {
+          openRequest = ++serial;
+          send({ id: openRequest, method: 'ui/open-link', params: { url: pageUrl.href } });
+        };
+
+      function applyTheme(theme) {
+        if (theme === 'light' || theme === 'dark') document.documentElement.style.colorScheme = theme;
+      }
+
+      const size = new ResizeObserver(() =>
+        send({ method: 'ui/notifications/size-changed', params: { height: document.body.offsetHeight } }),
+      );
+      function receive({ source, data }) {
+        if (source !== window.parent || data?.jsonrpc !== '2.0') return;
+        const { id, method, params, result, error } = data;
+        if (method === 'ui/resource-teardown') {
+          window.removeEventListener('message', receive);
+          size.disconnect();
+          capabilities = null;
+          for (const request of requests.values()) clearTimeout(request.timeout);
+          requests.clear();
+          children.clear();
+          state('');
+          send({ id, result: {} });
+        } else if (!method && id === 0 && !capabilities) {
+          if (!result?.hostCapabilities) return state('This host could not initialize the preview.');
+          capabilities = result.hostCapabilities;
+          applyTheme(result.hostContext?.theme);
+          send({ method: 'ui/notifications/initialized', params: {} });
+          size.observe(document.body);
+        } else if (method === 'ui/notifications/host-context-changed') {
+          applyTheme(params.theme);
+        } else if (method === 'ui/notifications/tool-input' || method === 'ui/notifications/tool-input-partial') {
+          state('Rendering…', true);
+          page.value = params.arguments?.id || '';
+          if (!FILE_MODE) language.value = params.arguments?.language || '';
+        } else if (method === 'ui/notifications/tool-result') {
+          show(params);
+        } else if (method === 'ui/notifications/tool-cancelled') {
+          state('Render cancelled.');
+        } else if (!method && requests.has(id)) {
+          const { parent, key, files, timeout } = requests.get(id);
+          clearTimeout(timeout);
+          requests.delete(id);
+          const data = payload(result);
+          const list = children.get(key);
+          list.loading = false;
+          if (data?.ok && Array.isArray(data.items)) {
+            list.paths.push(...data.items.map((item) => item.pathId + (FILE_MODE && !files ? '/' : '')));
+            list.cursor = data.nextCursor ?? null;
+          } else {
+            budget.set(key, 0);
+            if (error && parent === activeParent) status.textContent = 'Suggestions unavailable: ' + error.message;
+          }
+          if (parent === activeParent) suggest(false);
+        } else if (!method && pending !== null && id === pending) {
+          if (error) state(error.message || 'Render failed.');
+          else show(result);
+        } else if (!method && id === openRequest && (error || result?.isError)) {
+          status.textContent = 'The host could not open this link.';
+        }
+      }
+      window.addEventListener('message', receive);
+      state('Waiting for Kirby…', true);
+      send({
+        id: 0,
+        method: 'ui/initialize',
+        params: {
+          protocolVersion: '2026-01-26',
+          appInfo: { name: 'Kirby Page Preview', version: '1.0.0' },
+          appCapabilities: { availableDisplayModes: ['inline'] },
+        },
+      });
+    </script>
+  </body>
+</html>

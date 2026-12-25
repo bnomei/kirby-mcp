@@ -162,6 +162,25 @@ final readonly class KirbyMcpConfig
         return null;
     }
 
+    /** @return list<string> */
+    public function previewAssetOrigins(): array
+    {
+        // Preserve order: the first origin resolves relative CLI page URLs.
+        $origins = $this->data['preview']['assetOrigins'] ?? null;
+        if (!is_array($origins) || !array_is_list($origins)) {
+            return [];
+        }
+
+        return array_values(array_filter($origins, self::isPreviewOrigin(...)));
+    }
+
+    /** @phpstan-assert-if-true =string $origin */
+    public static function isPreviewOrigin(mixed $origin): bool
+    {
+        return is_string($origin) && preg_match('~^https?://(?:[a-z0-9.-]+|\[[a-f0-9:]+\])(?::[0-9]{1,5})?$~iD', $origin) === 1
+            && filter_var($origin, FILTER_VALIDATE_URL) !== false;
+    }
+
     public function evalEnabled(): bool
     {
         $eval = $this->data['eval'] ?? null;

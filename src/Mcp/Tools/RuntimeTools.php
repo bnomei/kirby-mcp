@@ -10,6 +10,7 @@ use Bnomei\KirbyMcp\Mcp\Attributes\McpToolIndex;
 use Bnomei\KirbyMcp\Mcp\DumpState;
 use Bnomei\KirbyMcp\Mcp\McpLog;
 use Bnomei\KirbyMcp\Mcp\ProjectContext;
+use Bnomei\KirbyMcp\Mcp\Resources\PageResources;
 use Bnomei\KirbyMcp\Mcp\Support\FieldSchemaHelper;
 use Bnomei\KirbyMcp\Mcp\Support\KirbyRuntimeContext;
 use Bnomei\KirbyMcp\Mcp\Support\RuntimeCommands;
@@ -88,6 +89,15 @@ final class RuntimeTools
                         'additionalProperties' => ['type' => 'object'],
                     ],
                     'warningBlock' => ['type' => ['object', 'null']],
+                    'savedPagePreview' => [
+                        'type' => 'object',
+                        'description' => 'Optional tool call for reviewing the saved page inline. Append a verified HTML fragment to arguments.id to focus a section.',
+                        'properties' => [
+                            'name' => ['const' => 'kirby_render_page'],
+                            'arguments' => ['type' => 'object'],
+                        ],
+                        'required' => ['name', 'arguments'],
+                    ],
                     'BEFORE_UPDATE_READ' => [
                         'type' => 'array',
                         'items' => ['type' => 'string'],
@@ -308,6 +318,7 @@ final class RuntimeTools
     public function __construct(
         private readonly ProjectContext $context = new ProjectContext(),
         private readonly ?NotificationBusInterface $notificationBus = null,
+        private readonly bool $canRender = true,
     ) {
     }
 
@@ -513,12 +524,16 @@ final class RuntimeTools
      * @return array<string, mixed>
      */
     #[McpToolIndex(
-        whenToUse: 'Use to render a Kirby page (by id or uuid) via the installed CLI runtime command and capture HTML + errors for debugging/verification.',
+        whenToUse: 'Show a local page or section inline in MCP Apps hosts, or inspect rendered HTML and errors. Example: {"id":"about#contact","language":"de"}. The layout depends on the host frame width.',
         keywords: [
             'render' => 100,
             'page' => 70,
             'html' => 50,
-            'preview' => 50,
+            'preview' => 100,
+            'inline' => 70,
+            'anchor' => 60,
+            'scroll' => 60,
+            'responsive' => 40,
             'output' => 40,
             'error' => 40,
             'debug' => 30,
@@ -528,20 +543,26 @@ final class RuntimeTools
     )]
     #[McpTool(
         name: 'kirby_render_page',
-        title: 'Render Page (CLI)',
-        description: 'Render a Kirby page by ID or UUID in an optional configured `language` (e.g. `de`). Returns the rendered representation, effective language and a Panel preview link when available. Requires the installed `kirby mcp:render` command.',
+        title: 'Render and Preview Page',
+        meta: ['ui' => ['resourceUri' => PageResources::PREVIEW_URI]],
+        description: 'Render a local Kirby page with the installed `kirby mcp:render` command. In MCP Apps hosts, complete HTML opens as a static inline preview. To show a specific section and language, call with {"id":"about#contact","language":"de"}. Where supported, users can change the path or language, render again or open the live page. Scripts and forms are disabled. Responsive layouts follow the preview frame width: a phone or narrow sidebar may show the mobile layout. You receive markup, effective language and an optional Panel link, not a screenshot or viewport dimensions. Do not claim a particular layout or section is visible from the HTML alone.',
         annotations: new ToolAnnotations(
-            title: 'Render Page (CLI)',
+            title: 'Render and Preview Page',
             readOnlyHint: true,
             openWorldHint: false,
         ),
     )]
     public function renderPage(
+        #[Schema(description: 'Local page path, page:// UUID or site URL. Omit for home. Append #anchor to scroll to a matching element ID or named anchor. URLs identify local pages only.')]
         ?string $id = null,
+        #[Schema(description: 'Use html for the inline preview. Other representations such as json return data only.')]
         string $contentType = 'html',
+        #[Schema(description: 'Output limit in bytes. If truncated is true, the preview cannot display the page. Retry with a larger limit, e.g. 524288.')]
         int $maxChars = 20000,
+        #[Schema(description: 'Bypass the page cache when checking recent changes.')]
         bool $noCache = false,
         bool $debug = false,
+        #[Schema(description: 'Configured Kirby language code, e.g. de. Match the language of a translated URL. Omit for the current language or a single-language site.')]
         ?string $language = null,
         ?RequestContext $context = null,
     ): array|CallToolResult {
@@ -587,8 +608,11 @@ final class RuntimeTools
             ]));
         }
 
+        if (($context?->getRequest()->getMeta()['kirby-mcp/app'] ?? false) === true && !$debug) {
+            return new CallToolResult([], structuredContent: $result->payload);
+        }
         $payload = array_merge($result->payload, [
-            'cli' => $result->cli(),
+            'cli' => $debug || !($result->payload['ok'] ?? false) ? $result->cli() : $result->cliMeta(),
             'traceId' => $traceId,
         ]);
 
@@ -614,7 +638,7 @@ final class RuntimeTools
     #[McpTool(
         name: 'kirby_read_page_content',
         title: 'Read Page Content',
-        description: 'Read a page’s content (current version; drafts/changes-aware) by id or uuid via the installed `kirby mcp:page:content` CLI command. Requires kirby_runtime_install first. Resource template: `kirby://page/content/{encodedIdOrUuid}`.',
+        description: 'Read page fields by ID or UUID via the installed `kirby mcp:page:content` command. Resource: `kirby://page/content/{encodedIdOrUuid}`. To show the saved page, use the optional savedPagePreview arguments with kirby_render_page. Append #anchor to the ID for a known HTML target.',
         annotations: new ToolAnnotations(
             title: 'Read Page Content',
             readOnlyHint: true,
@@ -658,7 +682,7 @@ final class RuntimeTools
             'cli' => $result->cli(),
         ]));
 
-        return $this->maybeStructuredResult($context, $payload);
+        return $this->maybeStructuredResult($context, PageResources::withSavedPagePreview($payload, $this->canRender));
     }
 
     /**
@@ -668,7 +692,7 @@ final class RuntimeTools
      * @return array<string, mixed>
      */
     #[McpToolIndex(
-        whenToUse: 'Use to update page content (by id or uuid) via Kirby runtime, with explicit confirm=true guard.',
+        whenToUse: 'Update page content by ID or UUID with confirmation. After a successful save, use savedPagePreview for optional visual review.',
         keywords: [
             'update' => 100,
             'content' => 80,
@@ -838,7 +862,7 @@ final class RuntimeTools
             ]),
         );
 
-        return $this->maybeStructuredResult($context, $payload);
+        return $this->maybeStructuredResult($context, PageResources::withSavedPagePreview($payload, $this->canRender));
     }
 
     /**

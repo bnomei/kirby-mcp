@@ -205,6 +205,7 @@ final class PageUpdate extends RuntimeCommand
                     'url' => $updated->url(),
                 ],
                 'language' => $lang,
+                'previewLanguage' => $lang === null ? null : $kirby->languageCode($lang),
                 'validate' => $validate,
                 'updatedKeys' => $updatedKeys,
                 'truncatedKeys' => $truncatedKeys,

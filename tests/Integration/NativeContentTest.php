@@ -112,6 +112,28 @@ it('reads faithful text and binary resources and returns a bounded MCP image', f
     expect($this->native->image('alpha/color.png', 2049)->isError)->toBeTrue();
 });
 
+it('previews focal crops by UUID or path without editing the file or embedding documents', function (): void {
+    $meta = $this->nativeRoot . '/content/alpha/color.png.txt';
+    $saved = "Uuid: native-color\n\n----\n\nFocus: 22.5% 71%\n";
+    file_put_contents($meta, $saved);
+    $preview = $this->native->previewFile('alpha/color.png', '4:5');
+    expect($preview->content[1])->toBeInstanceOf(ImageContent::class)
+        ->and($preview->structuredContent['focus'])->toBe('22.5% 71%')
+        ->and($preview->structuredContent['crop'])->toMatchArray(['x1' => 19, 'y1' => 0, 'width' => 96, 'height' => 120]);
+    $override = $this->native->previewFile('file://native-color', '3/1', '100% 0%');
+    expect($override->structuredContent['file']['pathId'])->toBe('alpha/color.png')
+        ->and($override->structuredContent['focus'])->toBe('100% 0%')
+        ->and($override->structuredContent['crop'])->toMatchArray(['x1' => 0, 'y1' => 0, 'width' => 300, 'height' => 100])
+        ->and(file_get_contents($meta))->toBe($saved);
+    expect($this->native->previewFile('alpha/color.png', '3:0')->isError)->toBeTrue()
+        ->and($this->native->previewFile('alpha/color.png', focus: '101% 0%')->isError)->toBeTrue();
+    file_put_contents($this->nativeRoot . '/content/alpha/guide.pdf', "%PDF-1.4\n%%EOF");
+    $document = $this->native->previewFile('alpha/guide.pdf');
+    expect($document->structuredContent['file']['mime'])->toBe('application/pdf')
+        ->and($document->content)->toHaveCount(1)
+        ->and($document->structuredContent)->not->toHaveKeys(['blob', 'text']);
+});
+
 it('fails image previews without saving metadata when thumbnails fall back to the original', function (): void {
     mkdir($this->nativeRoot . '/site/plugins/thumb-fallback');
     file_put_contents($this->nativeRoot . '/site/plugins/thumb-fallback/index.php', <<<'PHP'

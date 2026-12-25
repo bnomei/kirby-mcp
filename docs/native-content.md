@@ -31,6 +31,14 @@ PNG, WebP and GIF originals up to 40 megapixels, produce a JPEG bounded by `maxW
 metadata `language`, original dimensions and preview dimensions; they do not modify the original.
 If Kirby cannot create a thumbnail version, the tool fails instead of returning the original as a preview.
 
+## Preview one file in chat
+
+Call `kirby_preview_file` with `{"id":"notes/chasing-waterfalls/waterfall.jpg","ratio":"16:9"}` or use a `file://` UUID from `kirby_list_files`. The MCP App at `ui://kirby/file-preview` resolves the path and displays one attachment. In hosts with app tool calls, use **Tab** to complete permitted page and file names, then **Enter** to view the new selection with its original framing.
+
+For supported images, omit `ratio` for the original proportions. A ratio such as `4:5` or `4/5` requests a crop. Kirby uses the saved focus in the requested `language` or centers the image. Override it for that call with `"focus":"30% 75%"` (horizontal then vertical). Focus alone does not crop. The app applies Kirby's crop coordinates to the bounded JPEG with CSS. Dimensions describe the original and its crop in source pixels. Clients without Apps receive the uncropped JPEG and metadata. No focus or crop is saved.
+
+Audio and video use native browser playback from Kirby's media URL. The host needs a supported codec and access to the [configured origin](configuration.md#page-preview). Relative media URLs resolve against the first origin, so list the site first. The app does not forward MCP credentials. PDFs and unsupported formats return metadata only.
+
 ## Upload files
 
 For uploads, `uploadContext` names a file picker or file list on `parent`. Kirby's resolved blueprint

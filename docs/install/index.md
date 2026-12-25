@@ -27,7 +27,7 @@ These tutorials describe vendor-documented setup and Kirby MCP's server contract
 ## Prepare a local project
 
 1. Use a Composer-based Kirby 6 project with PHP 8.3+ and an executable PHP CLI. Check `php --version` and `composer --version` in the environment where your client will run.
-2. Run `composer show getkirby/cms` to check the installed version. The verified stable CMS baseline is **6.0.0**. If you have Kirby 5, use the older MCP `^1.15` line or [migrate a development copy](../../kb/scenarios/83-migrate-kirby-5-to-6.md) first.
+2. Run `composer show getkirby/cms` to check the installed version. The test fixture uses **6.0.4**. If you have Kirby 5, use the older MCP `^1.15` line or [migrate a development copy](../../kb/scenarios/83-migrate-kirby-5-to-6.md) first.
 3. From the directory containing the project's `composer.json`, run:
 
    ```bash

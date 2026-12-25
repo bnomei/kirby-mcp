@@ -2,9 +2,13 @@
   "name": "kirby-mcp-dev",
   "private": true,
   "devDependencies": {
-    "prettier": "^3.8.3"
+    "@minify-html/node": "^0.18.1",
+    "prettier": "^3.10.3",
+    "terser": "^5.51.4"
   },
   "scripts": {
+    "build:apps": "node apps/build.mjs",
+    "check:apps": "node apps/build.mjs --check",
     "format": "prettier --write \"**/*.{md,yml,yaml,js}\"",
     "format:check": "prettier --check \"**/*.{md,yml,yaml,js}\""
   }

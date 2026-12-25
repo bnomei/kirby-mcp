@@ -129,6 +129,7 @@ For frontend assets, push a block's stylesheet/script to a named template stack 
 
 - Add a blocks field to a page blueprint and include your custom block types in `fieldsets`.
 - Create blocks in the Panel and confirm both Panel preview and frontend output are correct.
+- For an [inline frontend preview](kirby://kb/scenarios%2F86-inline-page-preview), render the saved containing page. Append the block wrapper’s actual HTML ID as a fragment only if the snippet emits one.
 
 ## Glossary quick refs
 

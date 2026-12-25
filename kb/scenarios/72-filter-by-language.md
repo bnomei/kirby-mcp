@@ -33,6 +33,7 @@ $translatedPages = page('somepage')->children()->filter(
 ## Verification
 
 - Switch language and confirm un-translated pages disappear from the collection.
+- To [review the filtered list inline](kirby://kb/scenarios%2F86-inline-page-preview), call `kirby_render_page` on the listing page with the selected `language`. A rendered fallback title alone does not prove a translation exists.
 
 ## Glossary quick refs
 

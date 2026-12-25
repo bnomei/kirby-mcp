@@ -4,6 +4,8 @@
 /.tmp export-ignore
 /.agents export-ignore
 /.amp export-ignore
+/apps export-ignore
+/src/Mcp/Resources/*.min.html linguist-generated=true
 /docs export-ignore
 /.gitattributes export-ignore
 /.gitignore export-ignore

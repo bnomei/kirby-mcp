@@ -8,6 +8,8 @@ If your project uses thumbnails heavily, the media folder is often where “wher
 
 ## In prompts (what it usually implies)
 
+- “Show me this photo as a cover” → find the attachment with `kirby_list_files` or `kirby_find_files`, then call `kirby_preview_file` with its path ID or `file://` UUID. For example, use `{"id":"notes/chasing-waterfalls/waterfall.jpg","ratio":"16:9"}`. Omit `ratio` to show the full image. Kirby uses the saved focus or center. Pass `"focus":"30% 75%"` to try another focal point without saving it. The app shows the crop; the agent gets an uncropped JPEG and crop coordinates. Use the Panel to edit the file.
+- “Play this clip” → use the same preview tool with the attachment ID. Playback requires a browser-accessible, allowed media origin. PDFs and other documents show metadata only.
 - “Clear thumbnails” often means clearing parts of the `media` folder (or running a CLI clear command).
 - “Pre-generate thumbs and deploy them” means ensuring consistent hashing across environments (often via `content.salt`).
 - “Why are thumb URLs different between envs?” is often the same hashing/salt issue.
@@ -36,7 +38,7 @@ Set `content.salt` and `cookie.key` to distinct, long cryptographically random s
 
 - Use `kirby_roots` to locate the resolved `media` root (it may be customized).
 - Inspect thumb-related config via `kirby://config/thumbs` and `kirby://config/content.salt`.
-- To discover project-specific CLI maintenance commands, read `kirby://commands` and use `kirby_run_cli_command` if needed.
+- Discover project-specific maintenance commands via `kirby://commands`. To let the user run one or follow an approved background job, use the [command dashboard](kirby://kb/scenarios%2F87-command-dashboard). Choose `kirby_run_cli_command` when you need output.
 
 ## Related terms
 

@@ -65,6 +65,7 @@ it('reads page content via the resource template', function (): void {
 
         expect($payload['ok'] ?? null)->toBeTrue();
         expect($payload['page']['id'] ?? null)->toBe('home');
+        expect($payload['savedPagePreview']['arguments']['id'])->toBe('home');
         expect($payload['content'])->toBeArray();
         expect($payload['cli'])->toBeArray();
     } finally {

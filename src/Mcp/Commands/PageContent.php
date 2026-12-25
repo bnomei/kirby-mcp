@@ -156,6 +156,7 @@ final class PageContent extends RuntimeCommand
                     'url' => $page->url(),
                 ],
                 'language' => $lang,
+                'previewLanguage' => $lang === null ? null : $kirby->languageCode($lang),
                 'keys' => array_keys($content),
                 'truncatedKeys' => $truncatedKeys,
                 'content' => $content,

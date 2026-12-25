@@ -115,6 +115,7 @@ return function ($page) {
 
 - Render a page of that type:
   - `kirby_render_page` with `id` set to a page that uses the template, and `contentType: html`
+  - For [inline review](kirby://kb/scenarios%2F86-inline-page-preview), choose one representative page and point the user to the new section with its HTML `#anchor` if available.
 - Verify blueprint resolves and is valid YAML:
   - read `kirby://blueprint/pages%2Fevent` (encoded id example) or call `kirby_blueprint_read` with `id: pages/event`
 

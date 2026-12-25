@@ -21,6 +21,7 @@ final class FileNotificationBus implements NotificationBusInterface
     private readonly string $statePath;
     private readonly string $lockPath;
     private bool $muted = true;
+    private ?int $streamCursor = null;
 
     public function __construct(string $projectRoot)
     {
@@ -106,8 +107,21 @@ final class FileNotificationBus implements NotificationBusInterface
         });
     }
 
+    public function prepareStream(): void
+    {
+        // SDK 0.10 asks for the cursor only after flushing the acknowledgment.
+        $this->streamCursor = $this->cursor();
+    }
+
     public function cursor(): int
     {
+        if ($this->streamCursor !== null) {
+            $cursor = $this->streamCursor;
+            $this->streamCursor = null;
+
+            return $cursor;
+        }
+
         return $this->withLock(LOCK_EX, function (): int {
             $state = $this->readState();
             $retained = $this->retained($state['entries'], microtime(true));

@@ -101,6 +101,7 @@ final class KbTools
             $kbRoot = KbDocuments::kbRoot();
 
             $results = [];
+            $titleMatches = [];
             $kbDocuments = KbDocuments::all();
             $filesScanned = count($kbDocuments);
 
@@ -123,6 +124,7 @@ final class KbTools
 
                 $fallbackTitle = basename($relative);
                 $title = self::extractTitle($contents, $fallbackTitle);
+                $titleMatches[$relative] = count(array_intersect($needles, explode(' ', self::normalizeQuery($title))));
 
                 $results[] = [
                     'file' => $relative,
@@ -133,13 +135,10 @@ final class KbTools
                 ];
             }
 
-            usort($results, static function (array $a, array $b): int {
-                $byScore = ($b['score'] ?? 0) <=> ($a['score'] ?? 0);
-                if ($byScore !== 0) {
-                    return $byScore;
-                }
-
-                return strcmp((string)($a['file'] ?? ''), (string)($b['file'] ?? ''));
+            usort($results, static function (array $a, array $b) use ($titleMatches): int {
+                return ($b['score'] <=> $a['score'])
+                    ?: ($titleMatches[$b['file']] <=> $titleMatches[$a['file']])
+                    ?: strcmp($a['file'], $b['file']);
             });
 
             $matchCount = count($results);

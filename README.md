@@ -46,9 +46,7 @@ Use `kirby_search` to find a topic, or read documents through `kirby://kb` and `
 
 ## Quickstart
 
-Start in a Composer-based **Kirby 6** project. The verified stable CMS release is **6.0.0**; MCP does not install the CMS for you. For a new site, use the [Starterkit](https://github.com/getkirby/starterkit/tree/6.0.0) or [Plainkit](https://github.com/getkirby/plainkit/tree/6.0.0). For an existing Kirby 5 site, use `bnomei/kirby-mcp:"^1.15"` or follow the [Kirby 6 migration checklist](kb/scenarios/83-migrate-kirby-5-to-6.md) on a backup first.
-
-Both 6.0.0 kit archives bundle Kirby 6, but their top-level `composer.json` still requests `getkirby/cms: ^5.2`. If starting from one of those tags, run `composer require getkirby/cms:"^6.0" --with-all-dependencies` before installing MCP. Confirm `composer show getkirby/cms` reports 6.x.
+Start in a Composer-based **Kirby 6** project. MCP does not install the CMS for you. For a new site, use the [Starterkit](https://github.com/getkirby/starterkit/tree/6.0.4) or [Plainkit](https://github.com/getkirby/plainkit/tree/6.0.4) for Kirby **6.0.4**. Confirm `composer show getkirby/cms` reports 6.x. For an existing Kirby 5 site, use `bnomei/kirby-mcp:"^1.15"` or follow the [Kirby 6 migration checklist](kb/scenarios/83-migrate-kirby-5-to-6.md) on a backup first.
 
 From the project root:
 
@@ -193,6 +191,38 @@ Run `vendor/bin/kirby-mcp update` to refresh the Panel assets, then reload the P
 
 It shows **recent activity**, not whether an agent is connected or currently working. [Activity details](docs/configuration.md#panel-activity) cover timing and shared-filesystem requirements.
 
+### Review a page in chat
+
+Ask “Show me the Photography page.” In [ChatGPT](docs/install/chatgpt.md) and other clients with MCP Apps enabled, `kirby_render_page` can show the page right in the conversation. You can discuss changes and render the result without opening a separate browser tab.
+
+![Kirby MCP suggests “trees” in gray after “photography/” above the official Kirby Starterkit’s Photography gallery](docs/images/page-preview.png)
+
+Type `photography/t`, press **Tab** to complete `photography/trees`, then **Enter** to render the album. You can also paste a site URL or UUID, change the language or append `#contact` to scroll to a section with `id="contact"`. The [preview](docs/reference.md#page-preview) uses the available width, so a narrow chat pane may show the mobile layout. Page scripts stay off.
+
+If you switch pages yourself, include the path in your next message. The preview doesn’t automatically tell the agent where you navigated. Try “On `photography`, add a short introduction above the albums, then render it again.”
+
+### Review a file in chat
+
+Ask “Show me the waterfall photo as a 16:9 cover using its saved focus,” then “Try a portrait crop with the focus at 85% 25%.” [`kirby_preview_file`](docs/native-content.md#preview-one-file-in-chat) shows the framing and dimensions without changing the file.
+
+<a href="docs/native-content.md#preview-one-file-in-chat"><img src="docs/images/file-preview.jpg" width="480" alt="Starterkit waterfall photo cropped to 16:9 using the saved focal point, with original and crop dimensions"></a>
+
+Paste a `file://` UUID or type a page path and use **Tab** to complete page names and filenames. Press **Enter** to show the selected file. Both previews wait until you focus the path field to request suggestions, then reuse them while the preview stays open.
+
+Images travel through MCP. Audio and video use browser controls when the host can reach the media. PDFs and other documents show file details only.
+
+### Track Kirby commands in chat
+
+Ask “Show me the command dashboard” to run a command yourself, or “Check for duplicate UUIDs in the background and show me the progress.” In MCP Apps hosts, `kirby_command_tasks` opens the same dashboard for both.
+
+[![Kirby command dashboard with a running photo index, a cancelled task and a completed UUID check](docs/images/command-tasks.png)](docs/reference.md#command-tasks)
+
+Type `uuid:`, press **Tab** to accept `uuid:duplicates`, then **Enter** to run it. A visible dashboard also picks up background tasks from other chats using the same project, host and identity. It checks every 5 seconds when idle and every 1.5 seconds while commands run. It pauses when hidden.
+
+Use **Refresh** to check again or **Cancel** to request a stop. If the host only shows a snapshot, ask the agent to refresh it or run the command. For terminal output, use `kirby_run_cli_command`.
+
+Use [allowlisted, non-interactive Kirby commands](docs/reference.md#command-tasks). Writes require explicit approval. Background execution requires a Unix PHP CLI with `pcntl` and `posix`.
+
 ## Tools and resources
 
 Tools let your agent inspect or act; resources bring reference material and project data into its context. These are the project server's capabilities; [global reference mode](docs/global-reference.md) exposes only the research subset, and remote permissions can narrow access.
@@ -203,14 +233,14 @@ Tools let your agent inspect or act; resources bring reference material and proj
 - **Blueprints:** `kirby_blueprints_index`, `kirby_blueprints_loaded`, `kirby_blueprint_read`.
 - **Code and extensions:** `kirby_templates_index`, `kirby_snippets_index`, `kirby_collections_index`, `kirby_controllers_index`, `kirby_models_index`, `kirby_plugins_index`, `kirby_routes_index`.
 - **Read content:** `kirby_read_page_content`, `kirby_read_file_content`, `kirby_read_site_content`, `kirby_read_user_content`.
-- **Browse and read attachments:** `kirby_list_children`, `kirby_list_files`, `kirby_read_file`, `kirby_view_image`.
+- **Browse and read attachments:** `kirby_list_children`, `kirby_list_files`, `kirby_read_file`, `kirby_view_image`, `kirby_preview_file`.
 - **Upload and move:** `kirby_upload_file`, `kirby_move_page` (preview first; pass `confirm: true` to execute).
 - **Page lifecycle:** `kirby_create_page`, `kirby_delete_page`, `kirby_change_page_slug`, `kirby_change_page_status`.
 - **Delete attachments:** `kirby_delete_file`.
 - **Find content:** `kirby_find_pages`, `kirby_find_files`.
 - **Update content:** `kirby_update_page_content`, `kirby_update_file_content`, `kirby_update_site_content`, `kirby_update_user_content`.
 - **Research and discovery:** `kirby_search`, `kirby_online`, `kirby_online_plugins`, `kirby_tool_suggest`.
-- **Render and debug:** `kirby_render_page`, `kirby_dump_log_tail`, `kirby_query_dot`, `kirby_eval`, `kirby_run_cli_command`.
+- **Render and debug:** `kirby_render_page`, `kirby_dump_log_tail`, `kirby_query_dot`, `kirby_eval`, `kirby_run_cli_command`, `kirby_command_tasks`.
 - **Runtime and IDE support:** `kirby_runtime_status`, `kirby_runtime_install`, `kirby_cache_clear`, `kirby_ide_helpers_status`, `kirby_generate_ide_helpers`.
 
 Writes and execution follow the [defaults and safety controls](#defaults-and-safety). See the [tool reference](docs/reference.md#tools-by-task) for individual descriptions.

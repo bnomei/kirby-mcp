@@ -20,6 +20,7 @@ final readonly class Permissions
         'kirby_list_files' => 'content.files.read',
         'kirby_read_file' => 'content.files.read',
         'kirby_view_image' => 'content.files.read',
+        'kirby_preview_file' => 'content.files.read',
         'kirby_upload_file' => 'content.files.create',
         'kirby_move_page' => 'content.pages.move',
         'kirby_create_page' => 'content.pages.create',
@@ -56,6 +57,7 @@ final readonly class Permissions
         'kirby_query_dot' => 'execution.query',
         'kirby_eval' => 'execution.php',
         'kirby_run_cli_command' => 'execution.cli',
+        'kirby_command_tasks' => 'execution.cli',
         'kirby_runtime_status' => 'maintenance.runtime.status',
         'kirby_runtime_install' => 'maintenance.runtime.install',
         'kirby_cache_clear' => 'maintenance.cache.clear',
@@ -64,6 +66,9 @@ final readonly class Permissions
     ];
 
     public const RESOURCES = [
+        Resources\CommandTaskResource::URI => 'execution.cli',
+        Resources\PageResources::PREVIEW_URI => 'content.pages.render',
+        Resources\PageResources::FILE_PREVIEW_URI => 'content.files.read',
         'kirby://tools' => 'discovery',
         'kirby://page/content/{encodedIdOrUuid}' => 'content.pages.read',
         'kirby://file/content/{encodedIdOrUuid}' => 'content.files.read',

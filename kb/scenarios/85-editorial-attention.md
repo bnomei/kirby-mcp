@@ -27,6 +27,8 @@ For example, if `news/opening` has pending German changes to `title` but no save
 
 Use the returned `panelUrl`: pages and the site can open Compare versions; files and models without previews open their edit form. A missing link does not invalidate a match. `kirby_render_page` with `language` renders the latest **saved** page, not the pending version. Rendering does not establish that the selected language has its own content.
 
+If the editor wants to see one item in context, [show the saved page inline](kirby://kb/scenarios%2F86-inline-page-preview) using the selected page’s `id` and language. Append a known HTML fragment to focus the relevant section. Keep the queue itself text-only.
+
 Report counts for the scope actually inspected. Counts are per model, not per language-version; a draft with changes may appear in two queues. `total` counts all matches, while `items` is one page. A role restriction, missing runtime or failed tool call is not a clean bill of health.
 
 Related: `kirby://kb/panel/reference-editor` for comparing versions, `kirby://kb/scenarios/72-filter-by-language` for fallback, and `kirby://kb/scenarios/75-update-file-metadata` for a separately requested metadata update.

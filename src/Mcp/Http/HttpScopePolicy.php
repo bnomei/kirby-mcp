@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace Bnomei\KirbyMcp\Mcp\Http;
 
+use Bnomei\KirbyMcp\Mcp\Resources\CommandTaskResource;
+use Bnomei\KirbyMcp\Mcp\Resources\PageResources;
+
 final class HttpScopePolicy
 {
     /**
@@ -43,7 +46,7 @@ final class HttpScopePolicy
         $name = $this->stringParam($params, 'name');
         $scopes = $this->toolScopes($name);
 
-        if ($name === 'kirby_run_cli_command' || str_starts_with($name ?? '', 'custom_')) {
+        if (in_array($name, ['kirby_run_cli_command', 'kirby_command_tasks'], true) || str_starts_with($name ?? '', 'custom_')) {
             if ($this->boolArgument($params, 'allowWrite') === true && !in_array(HttpAuthScopes::WRITE, $scopes, true)) {
                 $scopes[] = HttpAuthScopes::WRITE;
             }
@@ -98,6 +101,14 @@ final class HttpScopePolicy
         }
 
         $normalized = strtolower(trim($uri));
+
+        if ($normalized === CommandTaskResource::URI) {
+            return [HttpAuthScopes::EXECUTE];
+        }
+
+        if ($normalized === PageResources::PREVIEW_URI || $normalized === PageResources::FILE_PREVIEW_URI) {
+            return [HttpAuthScopes::RUNTIME];
+        }
 
         if (preg_match('~^kirby://(?:(?:fields|blueprints)|(?:field|blueprint)/[^/]+)/update-schema$~D', $normalized) === 1) {
             return [HttpAuthScopes::READ];
@@ -164,6 +175,7 @@ final class HttpScopePolicy
 
         if (in_array($toolName, [
             'kirby_run_cli_command',
+            'kirby_command_tasks',
             'kirby_eval',
             'kirby_eval_php',
             'kirby_query_dot',
@@ -190,6 +202,7 @@ final class HttpScopePolicy
             'kirby_find_files',
             'kirby_read_file',
             'kirby_view_image',
+            'kirby_preview_file',
             'kirby_read_page_content',
             'kirby_read_site_content',
             'kirby_read_file_content',

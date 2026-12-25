@@ -207,15 +207,21 @@ final class HttpMcpHandler
             middleware: [],
         );
 
-        return $this->serverFactory->create(
+        $bus = $this->notificationBus();
+        $response = $this->serverFactory->create(
             $this->sessionStore,
-            notificationBus: $this->notificationBus(),
+            notificationBus: $bus,
             subscriptionLifetime: $this->sseMaxSeconds,
             requireInit: false,
             oauthUserId: $oauthUserId,
             permissions: $permissions,
             uploadUrl: (string)$request->getUri()->withPath($this->path . '/upload')->withQuery('')->withFragment(''),
         )->run($transport);
+        if (str_starts_with($response->getHeaderLine('Content-Type'), 'text/event-stream')) {
+            $bus?->prepareStream();
+        }
+
+        return $response;
     }
 
     private function upload(ServerRequestInterface $request, ?string $userId, ResponseFactoryInterface $responses, StreamFactoryInterface $streams): ResponseInterface

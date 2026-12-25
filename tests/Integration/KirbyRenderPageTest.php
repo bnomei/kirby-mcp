@@ -28,7 +28,15 @@ it('installs runtime commands and renders the home page', function (): void {
         expect($html)->toBeString();
         expect($html)->toContain('<html');
         expect($render['language'])->toBeNull();
+        $anchored = $elements->renderPage('/about#contact');
+        expect($anchored['page']['id'])->toBe('about')
+            ->and($anchored['page']['url'])->toEndWith('/about#contact');
+        expect($elements->renderPage($anchored['page']['uuid'] . '#team')['page']['url'])->toEndWith('/about#team');
         expect($elements->renderPage(language: 'de')['ok'])->toBeFalse();
+        $read = $elements->readPageContent('about', language: 'de');
+        expect($read['language'])->toBe('de')
+            ->and($read['savedPagePreview']['arguments'])->not->toHaveKey('language')
+            ->and($elements->renderPage(...$read['savedPagePreview']['arguments'])['page']['id'])->toBe('about');
         expect($elements->readSiteContent(language: 'default')['ok'])->toBeFalse();
     } finally {
         $installed = $install['installed'];
@@ -97,10 +105,31 @@ it('renders translated fields, labels and URLs for the selected site language', 
         expect($de['ok'])->toBeTrue(json_encode($de, JSON_THROW_ON_ERROR));
         expect($de['html'])->toBe('Über uns|Mehr|de')->and($de['language'])->toBe('de');
         expect($de['page']['url'])->toEndWith('/de/ueber-uns');
+        $section = $tools->renderPage($de['page']['url'] . '?source=test#%C3%9Cber', language: 'de');
+        expect($section['page']['id'])->toBe('about')
+            ->and($section['page']['url'])->toBe($de['page']['url'] . '#%C3%9Cber')
+            ->and($section['html'])->toBe($de['html']);
         expect($de['page']['panelPreviewUrl'])->toBe('https://example.test/blog/edit/pages/about/preview/latest?language=de');
         expect($de['page']['uuid'])->toBeNull()->and(file_get_contents($root . '/content/about/default.en.txt'))->toBe('Title: About us');
+        $cut = $tools->renderPage('about', language: 'de', maxChars: 1);
+        expect($cut['ok'])->toBeTrue()->and($cut['truncated'])->toBeTrue()->and($cut['html'])->toBe('');
+        expect($tools->renderPage('about', language: 'de', maxChars: 2)['html'])->toBe('Ü');
+        $read = $tools->readPageContent('about', language: 'de');
+        $args = $read['savedPagePreview']['arguments'];
+        $args['id'] .= '#team';
+        $preview = $tools->renderPage(...$args);
+        expect($preview['html'])->toBe('Über uns|Mehr|de')
+            ->and($preview['page']['url'])->toEndWith('/de/ueber-uns#team');
         expect($tools->renderPage('about')['html'])->toBe('About us|More|en');
         expect($tools->renderPage('about', language: 'fr')['ok'])->toBeFalse();
+
+        $current = $tools->readPageContent('about', language: 'current');
+        $saved = $tools->updatePageContent('about', ['title' => 'About us'], payloadValidatedWithFieldSchemas: true, confirm: true, language: 'default');
+        expect($current['language'])->toBe('current')->and($saved['language'])->toBe('default');
+        foreach ([$current, $saved] as $result) {
+            $args = $result['savedPagePreview']['arguments'];
+            expect($args['language'])->toBe('en')->and($tools->renderPage(...$args)['html'])->toBe('About us|More|en');
+        }
 
         $site = $tools->readSiteContent(language: 'de');
         expect($site['languageCodes'])->toEqualCanonicalizing(['en', 'de'])->and($site['defaultLanguage'])->toBe('en');

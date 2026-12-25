@@ -1,6 +1,7 @@
 vendor/
 tests/cms/
 tests/fixture/
+.amp/in/
 composer.lock
 .phpunit.cache/
 .phpstan.cache/

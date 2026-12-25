@@ -32,6 +32,7 @@ use Mcp\Server\Capability\Registry\ReferenceHandler;
 use Mcp\Schema\Annotations;
 use Mcp\Schema\Enum\CacheScope;
 use Mcp\Schema\Enum\Role;
+use Mcp\Schema\Extension\Apps\McpApps;
 use Mcp\Schema\ResourceDefinition;
 use Mcp\Schema\ServerCapabilities;
 use Mcp\Server\Server;
@@ -74,6 +75,7 @@ final class ServerFactory
         }
 
         $container->set(MetaResources::class, new MetaResources($profile, $permissions));
+        $container->set(Resources\CommandTaskResource::class, new Resources\CommandTaskResource($permissions));
         $container->set(MetaTools::class, new MetaTools($profile, $permissions));
         $container->set(SessionTools::class, new SessionTools(profile: $profile));
         if (ServerProfile::isGlobalReference($profile)) {
@@ -86,9 +88,12 @@ final class ServerFactory
         $container->set(Tools\ContentSearchTools::class, new Tools\ContentSearchTools($nativeContext));
         $container->set(Resources\NativeContentResources::class, new Resources\NativeContentResources($nativeContext));
         $container->set(Resources\SiteResources::class, new Resources\SiteResources($nativeContext));
+        $canRender = $permissions === null || $permissions->tool('kirby_render_page');
+        $container->set(Resources\PageResources::class, new Resources\PageResources($nativeContext, $canRender));
         $container->set(RuntimeTools::class, new RuntimeTools(
             context: $nativeContext,
             notificationBus: $notificationBus,
+            canRender: $canRender,
         ));
 
         $builder = Server::builder()
@@ -131,6 +136,9 @@ final class ServerFactory
                 resourceTemplateUris: ServerProfile::resourceTemplates($profile),
             ));
         } else {
+            if ($canRender || $permissions?->tool('kirby_preview_file') || $permissions?->tool('kirby_command_tasks')) {
+                $builder->enableExtension(new McpApps());
+            }
             $builder->setDiscovery(dirname(__DIR__, 2), ['src/Mcp/Tools', 'src/Mcp/Resources']);
         }
 

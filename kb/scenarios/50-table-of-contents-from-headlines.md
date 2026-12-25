@@ -78,6 +78,7 @@ If you register `anchorHeadlines` as a field method, you can do:
 - Add headings to a page and confirm:
   - headings become anchored (`id=...`)
   - ToC links jump to the correct sections
+- To [show a heading inline](kirby://kb/scenarios%2F86-inline-page-preview), copy the matching ToC fragment into the render ID, e.g. `{"id":"guide#installation"}` for `href="#installation"`. Test link clicks separately in a browser.
 
 ## Glossary quick refs
 

@@ -14,6 +14,8 @@ it('classifies JSON-RPC discovery and resource operations as read scope without 
         ->and($policy->requiredScopes('tools/list'))->toBe([HttpAuthScopes::READ])
         ->and($policy->requiredScopes('resources/list'))->toBe([HttpAuthScopes::READ])
         ->and($policy->requiredScopes('resources/read', ['uri' => 'kirby://kb']))->toBe([HttpAuthScopes::READ])
+        ->and($policy->requiredScopes('resources/read', ['uri' => 'ui://kirby/command-tasks']))->toBe([HttpAuthScopes::EXECUTE])
+        ->and($policy->requiredScopes('tools/call', ['name' => 'kirby_command_tasks', 'arguments' => ['allowWrite' => true]]))->toBe([HttpAuthScopes::EXECUTE, HttpAuthScopes::WRITE])
         ->and($policy->requiredScopes('logging/setLevel'))->toBe([HttpAuthScopes::ADMIN]);
 });
 
@@ -46,6 +48,8 @@ it('classifies actual sensitive tools into runtime write execute and admin scope
         ->and($policy->requiredScopes('tools/call', ['name' => 'kirby_list_files']))->toBe([HttpAuthScopes::RUNTIME])
         ->and($policy->requiredScopes('tools/call', ['name' => 'kirby_read_file']))->toBe([HttpAuthScopes::RUNTIME])
         ->and($policy->requiredScopes('tools/call', ['name' => 'kirby_view_image']))->toBe([HttpAuthScopes::RUNTIME])
+        ->and($policy->requiredScopes('tools/call', ['name' => 'kirby_preview_file']))->toBe([HttpAuthScopes::RUNTIME])
+        ->and($policy->requiredScopes('resources/read', ['uri' => 'ui://kirby/file-preview']))->toBe([HttpAuthScopes::RUNTIME])
         ->and($policy->requiredScopes('tools/call', ['name' => 'kirby_upload_file']))->toBe([HttpAuthScopes::WRITE])
         ->and($policy->requiredScopes('tools/call', ['name' => 'kirby_move_page']))->toBe([HttpAuthScopes::WRITE])
         ->and($policy->requiredScopes('tools/call', ['name' => 'kirby_create_page']))->toBe([HttpAuthScopes::WRITE])

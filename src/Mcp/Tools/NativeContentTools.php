@@ -6,6 +6,7 @@ namespace Bnomei\KirbyMcp\Mcp\Tools;
 
 use Bnomei\KirbyMcp\Mcp\Attributes\McpToolIndex;
 use Bnomei\KirbyMcp\Mcp\ProjectContext;
+use Bnomei\KirbyMcp\Mcp\Resources\PageResources;
 use Bnomei\KirbyMcp\Mcp\Support\KirbyRuntimeContext;
 use Bnomei\KirbyMcp\Mcp\Support\RuntimeCommandRunner;
 use Bnomei\KirbyMcp\Mcp\Http\UploadTickets;
@@ -17,6 +18,7 @@ use Mcp\Schema\Content\EmbeddedResource;
 use Mcp\Schema\Content\ImageContent;
 use Mcp\Schema\Content\TextContent;
 use Mcp\Schema\Result\CallToolResult;
+use Mcp\Schema\ToolAnnotations;
 use Mcp\Schema\Notification\ResourceUpdatedNotification;
 use Mcp\Server\RequestContext;
 use Mcp\Server\Subscription\NotificationBusInterface;
@@ -26,10 +28,16 @@ final class NativeContentTools
     use Concerns\StructuredToolResult;
 
     public const OUTPUT = ['type' => 'object', 'properties' => ['ok' => ['type' => 'boolean']], 'required' => ['ok']];
-    public const PARENT = ['oneOf' => [
-        ['type' => 'object', 'properties' => ['type' => ['const' => 'site']], 'required' => ['type'], 'additionalProperties' => false],
-        ['type' => 'object', 'properties' => ['type' => ['const' => 'page'], 'id' => ['type' => 'string', 'minLength' => 1]], 'required' => ['type', 'id'], 'additionalProperties' => false],
-    ]];
+    public const PARENT = [
+        'type' => 'object',
+        'properties' => ['type' => ['type' => 'string', 'enum' => ['site', 'page']], 'id' => ['type' => 'string', 'minLength' => 1]],
+        'required' => ['type'],
+        'additionalProperties' => false,
+        'oneOf' => [
+            ['type' => 'object', 'properties' => ['type' => ['const' => 'site']], 'not' => ['required' => ['id']]],
+            ['type' => 'object', 'properties' => ['type' => ['const' => 'page']], 'required' => ['id']],
+        ],
+    ];
 
     public function __construct(private readonly ProjectContext $context = new ProjectContext(), private readonly ?NotificationBusInterface $notificationBus = null)
     {
@@ -58,21 +66,29 @@ final class NativeContentTools
     }
 
     /** @param array{type: string, id?: string} $parent */
-    #[McpTool(name: 'kirby_list_children', title: 'List Child Pages', description: 'List permitted child pages, including drafts. parent is {type: site} or {type: page, id: UUID or path ID}. Follow nextCursor with the same filters. limit is 1–100.', outputSchema: self::OUTPUT)]
+    #[McpTool(name: 'kirby_list_children', title: 'List Child Pages', description: 'List permitted child pages, including drafts. parent is {type: site} or {type: page, id: UUID or path ID}. Follow nextCursor with the same filters. limit is 1–100.', annotations: new ToolAnnotations(readOnlyHint: true, openWorldHint: false), outputSchema: self::OUTPUT)]
     #[McpToolIndex(whenToUse: 'Browse child pages.', keywords: ['pages' => 100, 'children' => 100, 'browse' => 100])]
     #[Schema(properties: ['parent' => self::PARENT, 'status' => ['type' => 'string', 'enum' => ['all', 'draft', 'listed', 'unlisted', 'published']], 'limit' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 100]])]
     public function children(array $parent, string $status = 'all', int $limit = 50, ?string $cursor = null, ?RequestContext $requestContext = null): array|CallToolResult
     {
-        return $this->maybeStructuredResult($requestContext, $this->run(['operation' => 'children'] + compact('parent', 'status', 'limit', 'cursor')));
+        return $this->listingResult(['operation' => 'children'] + compact('parent', 'status', 'limit', 'cursor'), $requestContext);
+    }
+
+    private function listingResult(array $input, ?RequestContext $requestContext): array|CallToolResult
+    {
+        if (($requestContext?->getRequest()->getMeta()['kirby-mcp/app'] ?? false) === true) {
+            return new CallToolResult([], structuredContent: $this->run($input + ['pathsOnly' => true]));
+        }
+        return $this->maybeStructuredResult($requestContext, $this->run($input));
     }
 
     /** @param array{type: string, id?: string} $parent */
-    #[McpTool(name: 'kirby_list_files', title: 'List Attached Files', description: 'List permitted site/page attachments, not files referenced by content fields. parent is {type: site} or {type: page, id: UUID or path ID}. limit is 1–100.', outputSchema: self::OUTPUT)]
+    #[McpTool(name: 'kirby_list_files', title: 'List Attached Files', description: 'List permitted site/page attachments, not files referenced by content fields. parent is {type: site} or {type: page, id: UUID or path ID}. limit is 1–100.', annotations: new ToolAnnotations(readOnlyHint: true, openWorldHint: false), outputSchema: self::OUTPUT)]
     #[McpToolIndex(whenToUse: 'Browse attached files.', keywords: ['files' => 100, 'browse' => 100, 'attachments' => 100])]
     #[Schema(properties: ['parent' => self::PARENT, 'limit' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 100]])]
     public function files(array $parent, ?string $template = null, ?string $type = null, int $limit = 50, ?string $cursor = null, ?RequestContext $requestContext = null): array|CallToolResult
     {
-        return $this->maybeStructuredResult($requestContext, $this->run(['operation' => 'files'] + compact('parent', 'template', 'type', 'limit', 'cursor')));
+        return $this->listingResult(['operation' => 'files'] + compact('parent', 'template', 'type', 'limit', 'cursor'), $requestContext);
     }
 
     #[McpTool(name: 'kirby_read_file', title: 'Read Original File', description: 'Read original bytes by Kirby file UUID or path ID (not a filesystem path). UTF-8 text is text; other files are MCP blobs. No silent truncation.', outputSchema: self::OUTPUT)]
@@ -101,12 +117,28 @@ final class NativeContentTools
     public function image(string $id, int $maxWidth = 1280, int $maxHeight = 1280, ?string $language = null): CallToolResult
     {
         $payload = $this->run(['operation' => 'image'] + compact('id', 'maxWidth', 'maxHeight', 'language'));
+        return $this->imageResult($payload);
+    }
+
+    #[McpTool(name: 'kirby_preview_file', title: 'Preview Kirby File', description: 'Show one attachment inline by path ID or file:// UUID. For raster images pass optional ratio (16:9 or 4/5) and focus (30% 75%, x then y). The app crops the bounded image with CSS using the saved focus by default. No edits. Audio/video use browser controls; PDFs and other documents show metadata only.', outputSchema: self::OUTPUT, meta: ['ui' => ['resourceUri' => PageResources::FILE_PREVIEW_URI]])]
+    #[McpToolIndex(whenToUse: 'Show a file or discuss a focal crop with the user.', keywords: ['preview' => 100, 'file' => 100, 'image' => 100, 'crop' => 100, 'focus' => 100, 'video' => 80, 'audio' => 80])]
+    public function previewFile(string $id, ?string $ratio = null, ?string $focus = null, ?string $language = null, ?RequestContext $requestContext = null): CallToolResult
+    {
+        $app = ($requestContext?->getRequest()->getMeta()['kirby-mcp/app'] ?? false) === true;
+        return $this->imageResult($this->run(['operation' => 'preview'] + compact('id', 'ratio', 'focus', 'language', 'app')), $app);
+    }
+
+    private function imageResult(array $payload, bool $app = false): CallToolResult
+    {
         $contents = [];
-        if (($payload['ok'] ?? false) === true) {
+        if (($payload['ok'] ?? false) === true && isset($payload['blob'])) {
             $contents[] = new ImageContent($payload['blob'], $payload['mimeType']);
             unset($payload['blob']);
         }
-        return new CallToolResult([new TextContent(json_encode($payload, JSON_THROW_ON_ERROR)), ...$contents], ($payload['ok'] ?? false) !== true, $payload);
+        if (!$app) {
+            array_unshift($contents, new TextContent(json_encode($payload, JSON_THROW_ON_ERROR)));
+        }
+        return new CallToolResult($contents, ($payload['ok'] ?? false) !== true, $payload);
     }
 
     /**

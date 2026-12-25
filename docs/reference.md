@@ -76,7 +76,7 @@ For example, `kirby_find_pages` with `{ "language": "de", "hasTranslation": fals
 
 | Tool                   | Purpose                                                            |
 | ---------------------- | ------------------------------------------------------------------ |
-| `kirby_search`         | Search bundled local KB Markdown; preferred first lookup.          |
+| `kirby_search`         | Search bundled KB Markdown. Exact title words break score ties.    |
 | `kirby_online`         | Search official Kirby docs and optionally fetch Markdown.          |
 | `kirby_online_plugins` | Search the official plugin directory and optionally fetch details. |
 | `kirby_tool_suggest`   | Suggest tools/resources for a task.                                |
@@ -92,10 +92,55 @@ These tools plus `kirby_init` form the smaller [global profile](global-reference
 | `kirby_query_dot`       | Evaluate Kirby query-language strings; enabled by default but confirmation-gated. |
 | `kirby_eval`            | Execute PHP in Kirby runtime; disabled by default and confirmation-gated.         |
 | `kirby_run_cli_command` | Execute an allowlisted Kirby CLI command; writes require `allowWrite=true`.       |
+| `kirby_command_tasks`   | Start, list, poll or cancel background Kirby commands without terminal output.    |
 
 `kirby_render_page` accepts a configured `language` code, e.g. `{"id":"about","language":"de"}`. It returns the effective `language` (`null` on single-language sites), localized `page.url` and, when available, `page.panelPreviewUrl` for the latest saved page. Panel links require ordinary Panel access and an absolute site URL; configure Kirby's `url` option when the CLI cannot determine the origin. The same argument works over stdio and HTTP: `X-Language` is for Kirby Panel/API requests; `Accept-Language` can inform frontend route detection, but neither selects a CLI tool's render language. `kirby_read_site_content` also returns `languageCodes`, `defaultLanguage`, saved translation presence and the site's own pending edits (any language when omitted).
 
 For dot queries, UUID contexts resolve through Kirby's UUID API. Unknown field methods error; use bracket/member access for unusual names. Kirby TXT decoding normalizes dashes to underscores. Query/eval and generic CLI execution are trusted execution, not a restricted content API. See [configuration](configuration.md#project-options) and [dump storage](configuration.md#dump-storage-and-redaction).
+
+#### File preview
+
+Use [`kirby_preview_file`](native-content.md#preview-one-file-in-chat) to show a file, try an image crop or play media in chat. Use `kirby_view_image` for a bounded image alone.
+
+#### Command tasks
+
+Call `kirby_command_tasks` with `{}` to list recent tasks. MCP Apps hosts load `ui://kirby/command-tasks`. Hosts with app tool calls can start one command per line, refresh the list and cancel running commands. The optional `kirby` prefix is for the UI only. Quotes group arguments containing spaces. There is no shell, stdin, output stream or automatic retry.
+
+The visible dashboard checks for tasks after 5 seconds idle or 1.5 seconds while work is running. It waits for each response before scheduling another check. It pauses when hidden and checks immediately on return. Only list requests repeat. Foreground CLI calls never appear here.
+
+The command bar suggests permitted names from `kirby help` when you can read `kirby://commands`. Press **Tab** to accept a suggestion and **Enter** to run. Suggestions load with the app, so typing and refreshing the list never request completions. The server checks the current command policy on every start. Commands that require write approval show **Confirm** for that run only. Editing the command resets confirmation.
+
+Long commands wrap automatically and scroll after six lines. Paste one command at a time. History shows the command name without its arguments, the local start time and the elapsed time since the server accepted the task. The timer stops when the task finishes, including cancellation. `sampledAtMs` is the server time in Unix milliseconds when it returned the task list.
+
+1. Start once with `{"action":"start","command":"uuid:duplicates"}`. Pass flags as individual strings in `arguments`. Discovery: `kirby://commands` and `kirby://cli/command/{command}`. If the response is lost, list before starting again.
+2. Use `{"action":"get","taskId":"…"}` at `task.pollIntervalMs` while `task.status` is `working`. A `completed` command has `result.exitCode`, `result.timedOut` and `result.isError`. A nonzero exit or timeout is a command error. `failed` means the worker could not deliver a result.
+3. `{"action":"cancel","taskId":"…"}` requests cancellation. Keep polling until terminal. A command can finish first. Stopping the direct process cannot undo writes or stop independent processes a plugin started.
+
+The usual CLI allowlist applies. Tasks cannot answer prompts, so they exclude `make:*`, `uuid:duplicates --fix`, known interactive installers and `mcp:*` wrappers. Only allow non-interactive custom commands. Use `allowWrite: true` only after approval. Generic CLI execution runs as the server process, without Kirby user impersonation. Restrict it to trusted users. HTTP requires `execution.cli` and `kirby-mcp:execute`, plus `kirby-mcp:write` for write opt-in.
+
+`get` returns the selected task only. Use `list` for history. The dashboard sends the last list revision as `kirby-mcp/revision` with `kirby-mcp/app: true` in request metadata. When the server returns `unchanged: true`, keep the current rows. See the [command dashboard recipe](../kb/scenarios/87-command-dashboard.md).
+
+Workers use the configured PHP CLI (`KIRBY_MCP_PHP_BINARY`), `pcntl_fork` and `posix_setsid`. Use a single host with a private, writable `.kirby-mcp/tasks` directory outside public access. Up to four tasks run concurrently per project. Up to 256 records remain readable for one hour from creation; the next access prunes expired records. Records contain a hashed owner, command name, timing and outcome, never arguments or output. Local stdio clients share one identity per project and host. HTTP separates the validated issuer, client and subject. `timeoutSeconds` defaults to 60, clamped to 5–300 per process including the separate version check.
+
+These are ordinary tool calls. PHP SDK 0.10 does not yet serve the [Tasks extension](https://tasks.extensions.modelcontextprotocol.io/specification/2026-07-28/tasks). Clients should use the actions above rather than `tasks/get` or `tasks/cancel`.
+
+#### Page preview
+
+Successful agent renders include CLI exit and timeout metadata. Pass `debug: true` for raw CLI diagnostics. The app requests structured results without duplicating the markup in text. Both apps accept regular tool results when a host drops custom metadata.
+
+Successful page content reads (tool or resource) and confirmed page content updates include `savedPagePreview` when the role allows rendering. This optional follow-up contains `name: "kirby_render_page"` and `arguments` with the page ID, `noCache: true` and the resolved language code when requested on a multilingual site. Nothing renders automatically. For a visual review, append a known HTML fragment to `arguments.id` and call the tool. Use Panel comparison links for pending edits. See the [inline review recipe](../kb/scenarios/86-inline-page-preview.md) or `kirby://tool-examples`.
+
+MCP Apps hosts can display `kirby_render_page` results in `ui://kirby/page-preview`. This single project-only app receives the page from the tool result. Hosts that support tool calls from the app let you enter a page ID or UUID and optional language and press **Render**. Leave the ID blank for the home page. Each submission calls the same tool with `noCache: true` and a 512 KiB limit. The initial tool call keeps its normal 20,000-byte default. The viewer reports truncated, empty and non-HTML results instead of displaying incomplete markup.
+
+The agent selects the page with the tool's `id` and `language`. Hosts that stream partial tool input can populate the fields while the agent is still composing the call. Only the result displays HTML. The host decides whether a later call opens a new view or reuses one.
+
+For example, to show the German contact section, call `kirby_render_page` with `{"id":"about#contact","language":"de"}`. The preview fills the width the host gives it and scrolls inside a 500 px high frame. A phone or a narrow desktop sidebar may trigger the site's mobile layout. The tool returns markup, not a screenshot, frame dimensions or confirmation that the anchor was visible. To check a particular breakpoint, inspect the page at that width in a browser.
+
+Type a path prefix such as `notes/ch` to see the remaining characters in gray. **Tab** accepts the suggestion, **Escape** dismisses it and **Enter** renders the current value. The app requests up to 100 top-level pages when you first focus the field. It loads child paths when you enter a branch and caches permitted paths until you close or reload the preview. Both previews fetch at most three batches of 100 per listing per edit. For larger collections, keep typing to continue the search. If the host or role disallows listing, enter the path or UUID manually.
+
+Use `about#contact`, `page://YOUR_UUID#contact` or a site URL such as `https://example.com/about#contact` in the field or the tool's `id`. A bare `#contact` in the field uses the current page. The tool resolves only local pages, ignores query strings and never fetches a supplied URL. For a translated site URL, pass the matching `language`. The fragment stays in `page.url` and **Open in browser**. After loading, the preview scrolls to the matching element ID or named anchor. If neither exists, it starts at the top.
+
+The snapshot disables page scripts, forms and navigation. [Configured Kirby origins](configuration.md#page-preview) supply external styles and images. **Open in browser** requests the live page through the host when it supports opening links and the viewer can resolve an HTTP(S) URL.
 
 ### Maintain runtime and IDE support
 
@@ -207,7 +252,7 @@ Bundled skills are installed at `vendor/bnomei/kirby-mcp/skills`; copy them to y
 
 ## Compatibility and reference limits
 
-MCP 6.x requires PHP 8.3+ and Kirby 6 for runtime operations. The verified stable CMS, Starterkit and Plainkit baseline is **6.0.0**. Install Kirby separately; see the [quickstart](../README.md#quickstart). Kirby 7+ is unsupported; use MCP `^1.15` for Kirby 5. Projectless reference access does not require the CMS.
+MCP 6.x requires PHP 8.3+ and stable Kirby 6 for runtime operations. The CMS, Starterkit and Plainkit fixtures use **6.0.4**. Install Kirby separately; see the [quickstart](../README.md#quickstart). Kirby 7+ is unsupported; use MCP `^1.15` for Kirby 5. Projectless reference access does not require the CMS.
 
 Historical note: Starterkit 6.0.0-beta.1 had a case-sensitive `Sortable.min.js` import mismatch. The [6.0.0 Starterkit](https://github.com/getkirby/starterkit/tree/6.0.0/kirby/panel/dist/js) imports and ships lowercase `sortable.min.js`; no file rename is needed.
 

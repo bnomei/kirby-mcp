@@ -105,6 +105,9 @@ Tool/resource-first guidance:
 - Panel reference resources (fields/sections): `kirby://fields`, `kirby://field/{type}`, `kirby://sections`, `kirby://section/{type}` (example: `kirby://field/text`).
 - Content field storage guides: `kirby://fields/update-schema` and `kirby://field/{type}/update-schema` (example: `kirby://field/blocks/update-schema`).
 - If the request involves page “render/rendering” or page “content”, prefer the dedicated tools (`kirby_render_page`, `kirby_read_page_content`, `kirby_update_page_content`) instead of guessing from templates/content files.
+- For visual review, call `kirby_render_page` with the returned `savedPagePreview.arguments` when available. Append a known HTML anchor to `id` to show a section. Skip rendering for data-only requests. Use Panel comparison links for pending edits. See `kirby://kb/scenarios%2F86-inline-page-preview`.
+- To show one attachment, call `kirby_preview_file` with its path ID or file UUID. For a temporary crop, pass `ratio` (16:9) and optionally override `focus` (30% 75%). The app applies the crop; the model receives the full bounded image. See `kirby://glossary/media`.
+- To let the user run a command, open `kirby_command_tasks` with `{}`. Prefer it for approved long-running commands when progress matters. Call once with `action=start` and track the returned taskId. Use `kirby_run_cli_command` instead when you need output. See `kirby://kb/scenarios%2F87-command-dashboard`.
 - If the request involves Kirby config values/options, prefer the config resource (`kirby://config/{option}`) instead of calling `kirby_run_cli_command` with `mcp:config:get`.
 - If the request involves IDE/DX or “types”, call `kirby_ide_helpers_status` to check missing template/snippet PHPDoc `@var` hints and whether any helper files look stale.
 - If IDE helper files are stale, regenerate via `kirby_generate_ide_helpers` (writes optional/regeneratable files into `.kirby-mcp/`).

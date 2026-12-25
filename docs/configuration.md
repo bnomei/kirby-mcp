@@ -26,12 +26,27 @@ Environment overrides must reach the process doing the work: the MCP process for
 | `eval.enabled`            | boolean        | `false`           | Enable `kirby_eval` / `kirby mcp:eval`; each call still needs confirmation.                                                     |
 | `query.enabled`           | boolean        | `true`            | Enable `kirby_query_dot` / `kirby mcp:query:dot`; each call still needs confirmation.                                           |
 | `activity.enabled`        | boolean        | `false`           | Opt into the admin-only recent-activity indicator; must be JSON `true`.                                                         |
+| `preview.assetOrigins`    | string array   | `[]`              | Trusted HTTP(S) origins for [page preview](#page-preview) assets, site first.                                                   |
 
 The CLI tool has a built-in allowlist; these arrays extend or restrict it rather than replacing it. Enabling eval or generic commands grants trusted execution, not a sandbox. See [remote boundaries](remote.md#security-boundaries).
 
 Set `cli.rootsTimeoutSeconds` to `6` to make roots discovery give up after six seconds. If discovery times out, `kirby_runtime_status` reports that it checked only the default `site/commands` and `site/plugins` paths. This setting does not change other Kirby CLI command timeouts or the lifetime of the MCP server.
 
 `customTools` is an optional object keyed by `custom_*` tool names (default: none). Each definition binds a fixed CLI command to a title, description and input schema. Commands still need `cli.allow` or `cli.allowWrite`, and `cli.deny` always wins. See [custom tools](custom-tools.md) for paths, a complete example, argument mapping and permissions. Restart the MCP process after changing definitions.
+
+## Page preview
+
+`kirby_render_page` sends HTML through MCP. The host browser loads stylesheets, images, media and fonts separately. The preview automatically allows HTTP(S) origins from Kirby's active `url` option and literal top-level `url` strings or lists in `config.php`, `env.php`, `config.*.php` and language files. It also allows HTTPS for the configured Kirby host and domain names such as `config.example.com.php`. Inactive files are parsed without running them. Arbitrary plugin URLs, wildcards and the request's Host header do not grant access.
+
+For additional origins such as a CDN, local port or a URL computed in an inactive environment, set exact origins in `.kirby-mcp/mcp.json` and reopen the app:
+
+```json
+{
+  "preview": { "assetOrigins": ["https://example.com", "https://cdn.example.com"] }
+}
+```
+
+Put the site first: a relative page URL resolves against the first explicit origin, falling back to discovered origins. Include nonstandard ports and omit paths and trailing slashes in the explicit list. Rendered content can trigger browser requests to allowed origins, but cannot add new origins. Without configured or discovered origins, external assets stay blocked. A local origin works only if the host browser can reach it and permits it. Host policy, mixed content and font CORS rules still apply.
 
 ## HTTP options
 
@@ -122,7 +137,7 @@ Render with `kirby_render_page`, then pass its `traceId` to `kirby_dump_log_tail
 
 After enabling `activity.enabled`, run `vendor/bin/kirby-mcp update` to copy current Panel assets, then reload the Panel. No frontend build or additional secret is needed.
 
-The indicator is visible only to Kirby admins. It represents the last **successful tool call or resource read**, not an open connection, ongoing work or agent count. Initialization, discovery, ping, failed operations and Panel polling do not refresh it; the `kirby_init` tool does.
+The indicator is visible only to Kirby admins. It represents the last **successful tool call or resource read**, not an open connection, ongoing work or agent count. Initialization, discovery, ping, failed operations, Panel polling and automatic dashboard list calls marked `kirby-mcp/poll` do not refresh it. Manual refreshes and the `kirby_init` tool do.
 
 | Age                               | Appearance   |
 | --------------------------------- | ------------ |

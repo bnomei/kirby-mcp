@@ -13,7 +13,6 @@ use Bnomei\KirbyMcp\Mcp\Policies\KirbyCliAllowlistPolicy;
 use Bnomei\KirbyMcp\Mcp\ProjectContext;
 use Bnomei\KirbyMcp\Mcp\Support\RuntimeCommands;
 use Bnomei\KirbyMcp\Project\KirbyMcpConfig;
-use Bnomei\KirbyMcp\Project\RuntimeCompatibility;
 use Bnomei\KirbyMcp\Mcp\Tools\Concerns\StructuredToolResult;
 use Mcp\Server\Capability\Attribute\McpTool;
 use Mcp\Server\Capability\Attribute\Schema;
@@ -78,7 +77,7 @@ final class CliTools
     #[McpTool(
         name: 'kirby_run_cli_command',
         title: 'Run Kirby CLI Command',
-        description: 'Run a Kirby CLI command and return raw stdout/stderr + exit code. Commands are guarded by an allowlist (built-in + optional .kirby-mcp/mcp.json); set allowWrite=true for write-capable commands (e.g. make:*). Prefer dedicated MCP resources/tools for common tasks (e.g. `kirby://roots`, `kirby://commands`, `kirby://cli/command/{command}`, `kirby://config/{option}`, `kirby://blueprint/{encodedId}`, `kirby://page/content/{encodedIdOrUuid}`). See `kirby://tool-examples` for safe usage patterns.',
+        description: 'Run a Kirby CLI command and return raw stdout/stderr + exit code. For background execution with status only, use kirby_command_tasks. Commands are guarded by an allowlist (built-in + optional .kirby-mcp/mcp.json); set allowWrite=true for write-capable commands (e.g. make:*). Prefer dedicated MCP resources/tools for common tasks (e.g. `kirby://roots`, `kirby://commands`, `kirby://cli/command/{command}`, `kirby://config/{option}`, `kirby://blueprint/{encodedId}`, `kirby://page/content/{encodedIdOrUuid}`). See `kirby://tool-examples` for safe usage patterns.',
         annotations: new ToolAnnotations(
             title: 'Run Kirby CLI Command',
             readOnlyHint: false,
@@ -328,26 +327,11 @@ final class CliTools
 
             $timeoutSeconds = max(5, min(300, $timeoutSeconds));
 
-            $env = [];
-            if (is_string($host) && $host !== '') {
-                $env['KIRBY_HOST'] = $host;
-            }
-
-            $runner = new KirbyCliRunner();
-            if (!in_array($command, ['version', 'help', 'list'], true)) {
-                $versionResult = $runner->run($projectRoot, ['version'], $env, $timeoutSeconds);
-                if ($versionResult->exitCode !== 0) {
-                    throw new \RuntimeException('Unable to detect Kirby runtime version: ' . trim($versionResult->stderr));
-                }
-                preg_match('/\b(\d+\.\d+\.\d+(?:-[a-zA-Z0-9.-]+)?)\b/', $versionResult->stdout, $matches);
-                RuntimeCompatibility::requireSupported($matches[1] ?? null);
-            }
-
-            $cliResult = $runner->run(
-                projectRoot: $projectRoot,
-                args: array_merge([$command], $normalizedArgs),
-                env: $env,
-                timeoutSeconds: $timeoutSeconds,
+            $cliResult = (new KirbyCliRunner())->runCompatible(
+                $projectRoot,
+                [$command, ...$normalizedArgs],
+                $host,
+                $timeoutSeconds,
             );
 
             $mcpJson = null;
@@ -408,7 +392,7 @@ final class CliTools
 
     /**
      * @param array<int, mixed> $arguments
-     * @return array<int, string>
+     * @return list<string>
      */
     private function normalizeArguments(array $arguments): array
     {

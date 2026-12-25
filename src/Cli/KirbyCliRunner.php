@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Bnomei\KirbyMcp\Cli;
 
+use Bnomei\KirbyMcp\Project\RuntimeCompatibility;
 use Symfony\Component\Process\Exception\ProcessTimedOutException;
 use Symfony\Component\Process\Process;
 
@@ -17,6 +18,22 @@ final class KirbyCliRunner
     ) {
     }
 
+    /** @param non-empty-list<string> $args */
+    public function runCompatible(string $root, array $args, ?string $host, int $timeout, ?\Closure $cancel = null): KirbyCliResult
+    {
+        $env = $host ? ['KIRBY_HOST' => $host] : [];
+        if (!in_array($args[0], ['version', 'help', 'list'], true)) {
+            $version = $this->run($root, ['version'], $env, $timeout, $cancel);
+            if ($version->exitCode !== 0) {
+                throw new \RuntimeException('Unable to detect Kirby runtime version: ' . trim($version->stderr));
+            }
+            preg_match('/\b(\d+\.\d+\.\d+(?:-[a-zA-Z0-9.-]+)?)\b/', $version->stdout, $matches);
+            RuntimeCompatibility::requireSupported($matches[1] ?? null);
+        }
+
+        return $this->run($root, $args, $env, $timeout, $cancel, captureOutput: $cancel === null);
+    }
+
     /**
      * @param array<int, string> $args Kirby CLI arguments (e.g. ["list"], ["make:blueprint", "post"])
      * @param array<string, string> $env Extra environment variables
@@ -26,6 +43,8 @@ final class KirbyCliRunner
         array $args,
         array $env = [],
         int $timeoutSeconds = 60,
+        ?\Closure $cancelRequested = null,
+        bool $captureOutput = true,
     ): KirbyCliResult {
         if ($args !== []) {
             KirbyCliCommand::validate($args[0]);
@@ -57,18 +76,35 @@ final class KirbyCliRunner
         $process->setTimeout($timeoutSeconds);
 
         try {
-            $process->run();
+            if (!$captureOutput) {
+                $process->disableOutput();
+            }
+            if ($cancelRequested === null) {
+                $process->run();
+            } else {
+                do {
+                    if ($cancelRequested()) {
+                        $process->stop(1);
+                        throw new \RuntimeException('Command cancelled.');
+                    }
+                    if (!$process->isStarted()) {
+                        $process->start();
+                    }
+                    $process->checkTimeout();
+                    usleep(100000);
+                } while ($process->isRunning());
+            }
             return new KirbyCliResult(
                 exitCode: $process->getExitCode() ?? 1,
-                stdout: $process->getOutput(),
-                stderr: $process->getErrorOutput(),
+                stdout: $captureOutput ? $process->getOutput() : '',
+                stderr: $captureOutput ? $process->getErrorOutput() : '',
                 timedOut: false,
             );
         } catch (ProcessTimedOutException) {
             return new KirbyCliResult(
                 exitCode: 124,
-                stdout: $process->getOutput(),
-                stderr: $process->getErrorOutput(),
+                stdout: $captureOutput ? $process->getOutput() : '',
+                stderr: $captureOutput ? $process->getErrorOutput() : '',
                 timedOut: true,
             );
         }

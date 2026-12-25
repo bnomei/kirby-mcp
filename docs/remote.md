@@ -211,7 +211,7 @@ Kirby MCP validates JWT signatures through JWKS, issuer, audience/resource, expi
 | `kirby-mcp:read`    | Read-only tools and reference resources.                                                          |
 | `kirby-mcp:runtime` | Runtime inspection through Kirby CLI wrappers, including project content resources/subscriptions. |
 | `kirby-mcp:write`   | Content/file/user/site mutations; confirmation still required.                                    |
-| `kirby-mcp:execute` | Query/eval operations; enablement and confirmation still apply.                                   |
+| `kirby-mcp:execute` | Query, eval, CLI and command tasks. Write opt-in also requires `kirby-mcp:write`.                 |
 | `kirby-mcp:admin`   | Administrative runtime actions.                                                                   |
 
 Scopes are coarse access gates, not replacements for Kirby permissions or confirmation. Add write, execute or admin only when needed.
@@ -255,8 +255,8 @@ Tool names omit the `kirby_` prefix. Every intermediate dotted prefix is also a 
 | `discovery`                   | `tool_suggest`                                            | `kirby://tools`                                                                                                                                    |
 | `content.pages.read`          | `read_page_content`                                       | `kirby://page/content/{encodedIdOrUuid}`                                                                                                           |
 | `content.pages.update`        | `update_page_content`                                     | —                                                                                                                                                  |
-| `content.pages.render`        | `render_page`                                             | —                                                                                                                                                  |
-| `content.files.read`          | `read_file_content`                                       | `kirby://file/content/{encodedIdOrUuid}`                                                                                                           |
+| `content.pages.render`        | `render_page`                                             | `ui://kirby/page-preview`                                                                                                                          |
+| `content.files.read`          | `read_file_content`, `preview_file`                       | `kirby://file/content/{encodedIdOrUuid}`, `ui://kirby/file-preview`                                                                                |
 | `content.files.update`        | `update_file_content`                                     | —                                                                                                                                                  |
 | `content.site.read`           | `read_site_content`                                       | `kirby://site/content`                                                                                                                             |
 | `content.site.update`         | `update_site_content`                                     | —                                                                                                                                                  |
@@ -287,7 +287,7 @@ Tool names omit the `kirby_` prefix. Every intermediate dotted prefix is also a 
 | `diagnostics.dumps`           | `dump_log_tail`                                           | —                                                                                                                                                  |
 | `execution.query`             | `query_dot`                                               | —                                                                                                                                                  |
 | `execution.php`               | `eval`                                                    | —                                                                                                                                                  |
-| `execution.cli`               | `run_cli_command`                                         | —                                                                                                                                                  |
+| `execution.cli`               | `run_cli_command`, `command_tasks`                        | `ui://kirby/command-tasks`                                                                                                                         |
 | `maintenance.runtime.status`  | `runtime_status`                                          | —                                                                                                                                                  |
 | `maintenance.runtime.install` | `runtime_install`                                         | —                                                                                                                                                  |
 | `maintenance.cache.clear`     | `cache_clear`                                             | —                                                                                                                                                  |

@@ -39,6 +39,16 @@ it('searches the local Kirby knowledge base with fuzzy matching', function (): v
     expect($files)->toContain('kb/scenarios/33-use-placeholders-str-template.md');
 });
 
+it('prefers exact title words over passing mentions when fuzzy scores tie', function (): void {
+    $data = (new KbTools())->search('inline page preview', limit: 1);
+
+    expect($data['document']['file'])->toBe('kb/scenarios/86-inline-page-preview.md')
+        ->and($data['results'][0]['score'])->toBe(3);
+
+    $tasks = (new KbTools())->search('command dashboard', limit: 1);
+    expect($tasks['document']['file'])->toBe('kb/scenarios/87-command-dashboard.md');
+});
+
 it('excludes PLAN.md files from kb search', function (): void {
     $tools = new KbTools();
 

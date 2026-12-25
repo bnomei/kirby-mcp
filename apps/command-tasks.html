@@ -1,0 +1,570 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Kirby Command Tasks</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        --line: light-dark(#e0e0e0, #4d4d4d);
+        --muted: light-dark(#666, #ccc);
+        --paper: light-dark(white, #363636);
+        --hover: light-dark(#ddd, #484848);
+        font:
+          14px -apple-system,
+          BlinkMacSystemFont,
+          'Segoe UI',
+          Roboto,
+          Helvetica,
+          Arial,
+          sans-serif;
+      }
+      body {
+        --column: 48px;
+        margin: 0;
+        padding: 12px;
+        background: light-dark(#f0f0f0, #262626);
+        color: light-dark(#111, #fff);
+      }
+      #controls,
+      li,
+      button {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      #controls > svg {
+        margin-right: calc(var(--column) - 44px);
+      }
+      svg {
+        fill: currentColor;
+        flex: none;
+      }
+      #command {
+        position: relative;
+        flex: 1;
+        min-width: 0;
+      }
+      #ghost {
+        position: absolute;
+        inset: 8px 8px auto;
+        overflow: hidden;
+        white-space: pre;
+        pointer-events: none;
+        line-height: 20px;
+        color: #999;
+      }
+      #prefix {
+        visibility: hidden;
+      }
+      button,
+      textarea {
+        font: inherit;
+        color: inherit;
+        box-sizing: border-box;
+        height: 36px;
+        border: 0;
+        border-radius: 4px;
+      }
+      textarea {
+        display: block;
+        resize: none;
+        min-height: 36px;
+        max-height: 136px;
+        line-height: 20px;
+        overflow-wrap: anywhere;
+        background: var(--paper);
+        outline: 1px solid var(--line);
+        padding: 8px;
+        width: 100%;
+      }
+      button {
+        background: transparent;
+        cursor: pointer;
+        justify-content: center;
+        padding: 0 8px;
+        white-space: nowrap;
+      }
+      button:hover {
+        background: var(--hover);
+      }
+      button:disabled {
+        opacity: 0.55;
+        cursor: default;
+      }
+      button:focus-visible,
+      textarea:focus {
+        outline: 2px solid hsl(210 65% 63%);
+      }
+      #run {
+        background: light-dark(#e0e0e0, #1c1c1c);
+        font-weight: 500;
+      }
+      #run:hover {
+        background: light-dark(#d9d9d9, #111);
+      }
+      #run.confirm {
+        background: #aa3c13;
+        color: white;
+      }
+      @media (max-width: 480px) {
+        body {
+          --column: 40px;
+          padding: 8px;
+        }
+        #controls > svg {
+          width: 24px;
+          margin: 0;
+        }
+        #refresh span,
+        #run:not(.confirm) span {
+          display: none;
+        }
+        #refresh,
+        #run:not(.confirm) {
+          width: 36px;
+        }
+      }
+      #note {
+        color: var(--muted);
+        line-height: 1.45;
+        margin: 10px 0 0;
+        overflow-wrap: anywhere;
+      }
+      #note:empty {
+        display: none;
+      }
+      ul {
+        background: var(--paper);
+        border-radius: 4px;
+        padding: 0;
+        margin: 12px 0 0;
+        box-shadow: 0 1px 3px #0001;
+        max-height: 330px;
+        overflow: auto;
+      }
+      li {
+        padding: 10px 12px 10px 0;
+        min-height: 30px;
+      }
+      li > svg {
+        margin-left: calc((var(--column) - 18px) / 2);
+        margin-right: calc((var(--column) - 18px) / 2 - 8px);
+      }
+      li + li {
+        border-top: 1px solid var(--line);
+      }
+      li > div {
+        flex: 1;
+        min-width: 0;
+        overflow-wrap: anywhere;
+      }
+      small {
+        display: block;
+        color: var(--muted);
+        font-size: 12px;
+        margin-top: 3px;
+        font-variant-numeric: tabular-nums;
+      }
+      small span {
+        white-space: nowrap;
+      }
+      li button {
+        height: 30px;
+        border: 1px solid var(--line);
+        font-size: 13px;
+      }
+      li button:hover {
+        color: light-dark(#a33314, #ffad98);
+      }
+      li.empty {
+        justify-content: center;
+        color: var(--muted);
+        padding: 24px 8px;
+      }
+      .working {
+        color: light-dark(#2671bc, #80baff);
+      }
+      .completed {
+        color: light-dark(#24834b, #75cc90);
+      }
+      .failed {
+        color: light-dark(#bc4424, #ff977b);
+      }
+      .cancelled {
+        color: var(--muted);
+      }
+      @media (prefers-reduced-motion: no-preference) {
+        .working,
+        #refresh[aria-busy='true'] svg {
+          animation: spin 1s linear infinite;
+        }
+      }
+      @keyframes spin {
+        to {
+          transform: rotate(360deg);
+        }
+      }
+      @media (max-width: 380px) {
+        li {
+          padding: 9px 9px 9px 0;
+        }
+        li button {
+          padding: 0 4px;
+        }
+        #run {
+          padding: 0 8px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="controls" role="group" aria-label="Kirby command tasks">
+      <svg role="img" aria-label="Kirby" width="28" height="28" viewBox="0 0 24 24">
+        <path
+          fill-rule="evenodd"
+          d="M21.5 6.5 12 1 2.5 6.5v11L12 23l9.5-5.5zM19.656 7.625 12 3.25 4.344 7.625v8.75L12 20.75l7.656-4.375z"
+        />
+        <path d="M16 12.35 13.5 13.85V14H16v2H8v-2h2.55v-.15L8 12.35V9.8l4 2.35 4-2.35z" />
+      </svg>
+      <div id="command">
+        <textarea
+          rows="1"
+          required
+          disabled
+          aria-label="Kirby command"
+          aria-autocomplete="inline"
+          aria-description="Tab accepts a suggestion. Enter runs the command."
+          placeholder="Kirby command"
+          spellcheck="false"
+          autocapitalize="off"
+          autocomplete="off"
+        ></textarea>
+        <div id="ghost" aria-hidden="true"><span id="prefix"></span><span id="suffix"></span></div>
+      </div>
+      <button id="run" disabled aria-label="Run" title="Run">
+        <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3v18l15-9z" /></svg>
+        <span>Run</span>
+      </button>
+      <button id="refresh" disabled aria-label="Refresh tasks" title="Refresh tasks">
+        <svg width="16" height="16" viewBox="0 0 24 24">
+          <path d="M18 6V2l5 5-5 5V8a7 7 0 1 0 1 7h2a9 9 0 1 1-3-9Z" />
+        </svg>
+        <span>Refresh</span>
+      </button>
+    </div>
+    <p id="note" role="status">Connecting to Kirby…</p>
+    <ul aria-label="Recent tasks"></ul>
+    <script>
+      const commands = __COMMANDS__,
+        prefix = document.querySelector('#prefix'),
+        suffix = document.querySelector('#suffix'),
+        input = document.querySelector('textarea'),
+        run = document.querySelector('#run'),
+        refresh = document.querySelector('#refresh'),
+        note = document.querySelector('#note'),
+        list = document.querySelector('ul');
+      let serial = 0,
+        pending = null,
+        poll,
+        clock,
+        serverOffset,
+        timeout,
+        enabled = false,
+        disposed = false,
+        refreshDue = false,
+        sampled = 0,
+        pollError = '',
+        approval = null,
+        revision,
+        previous = '',
+        active = false;
+      const send = (message) => parent.postMessage({ jsonrpc: '2.0', ...message }, '*');
+      function theme(value) {
+        if (['light', 'dark'].includes(value)) document.documentElement.style.colorScheme = value;
+      }
+      function reset() {
+        approval = null;
+        run.lastElementChild.textContent = run.title = run.ariaLabel = 'Run';
+        run.classList.remove('confirm');
+        note.textContent = '';
+        fit();
+        suggest();
+      }
+      function fit() {
+        const scroll = input.scrollTop;
+        input.style.height = '36px';
+        input.style.height = input.scrollHeight + 'px';
+        input.scrollTop = scroll;
+      }
+      const fieldSize = new ResizeObserver(fit);
+      fieldSize.observe(document.querySelector('#command'));
+      function suggest() {
+        const value = input.value;
+        const part = value.replace(/^\s*(?:kirby\s+)?/, '');
+        const end =
+          input.selectionStart === value.length && input.clientHeight === 36 && document.activeElement === input;
+        const match = end && part && !commands.includes(part) && commands.find((name) => name.startsWith(part));
+        prefix.textContent = match ? value : '';
+        suffix.textContent = match ? match.slice(part.length) : '';
+      }
+      input.onfocus = input.onblur = input.onscroll = input.onselectionchange = suggest;
+      input.oninput = reset;
+      function controls() {
+        input.disabled = run.disabled = !enabled || (!!pending && pending.action !== 'list');
+        refresh.disabled = !enabled || !!pending;
+        refresh.ariaBusy = String(pending?.action === 'list');
+        for (const b of list.querySelectorAll('button')) b.disabled = run.disabled;
+      }
+      function schedule() {
+        clearTimeout(poll);
+        clearInterval(clock);
+        if (disposed || !enabled || document.hidden) return;
+        if (active) clock = setInterval(tick, 1000);
+        if (pending) return;
+        poll = setTimeout(() => call({ action: 'list' }, true), refreshDue ? 0 : active ? 1500 : 5000);
+      }
+      function call(args, background = false) {
+        if (disposed || !enabled || (background && document.hidden)) return;
+        if (pending && (args.action === 'list' || pending.action !== 'list')) return;
+        clearTimeout(poll);
+        clearTimeout(timeout);
+        refreshDue = false;
+        pending = { ...args, background, id: ++serial };
+        controls();
+        const _meta = { 'kirby-mcp/app': true };
+        if (background) _meta['kirby-mcp/poll'] = true;
+        if (args.action === 'list' && revision) _meta['kirby-mcp/revision'] = revision;
+        send({ id: serial, method: 'tools/call', params: { name: 'kirby_command_tasks', arguments: args, _meta } });
+        timeout = setTimeout(() => {
+          const request = pending;
+          pending = null;
+          controls();
+          report(request, 'No response. Refresh to check the task before retrying.');
+          schedule();
+        }, 15000);
+      }
+      refresh.onclick = () => call({ action: 'list' });
+      function parse(text) {
+        if (/[\r\n]/.test(text.trim())) throw Error('Enter one command. Long arguments wrap automatically.');
+        const words = [];
+        let quote = '',
+          word = '',
+          started = false;
+        for (const char of text.trim()) {
+          if (quote) {
+            if (quote === char) quote = '';
+            else word += char;
+          } else if (char === '"' || char === "'") {
+            quote = char;
+            started = true;
+          } else if (/\s/.test(char)) {
+            if (started) words.push(word);
+            word = '';
+            started = false;
+          } else if (/[|;&<>`]/.test(char)) throw Error('Enter one Kirby command without shell operators.');
+          else {
+            word += char;
+            started = true;
+          }
+        }
+        if (quote) throw Error('Close the quoted argument first.');
+        if (started) words.push(word);
+        if (words[0] === 'kirby') words.shift();
+        if (!words[0]) throw Error('Enter a Kirby command.');
+        return words;
+      }
+      input.onkeydown = (e) => {
+        if (e.key === 'Tab' && !e.shiftKey && !e.isComposing && suffix.textContent) {
+          e.preventDefault();
+          input.value += suffix.textContent;
+          reset();
+        }
+        if (e.key === 'Enter' && !e.isComposing) {
+          e.preventDefault();
+          if (!e.repeat && approval === null) run.click();
+        }
+      };
+      run.onclick = () => {
+        if (pending && pending.action !== 'list') return;
+        try {
+          const [command, ...args] = parse(input.value);
+          const allowWrite = approval === input.value;
+          reset();
+          call({ action: 'start', command, arguments: args, allowWrite });
+        } catch (error) {
+          note.textContent = error.message;
+        }
+      };
+      function duration(ms) {
+        const seconds = Math.floor(ms / 1000);
+        if (seconds < 1) return '<1s';
+        if (seconds < 60) return seconds + 's';
+        return Math.floor(seconds / 60) + 'm ' + (seconds % 60) + 's';
+      }
+      function tick() {
+        const now = performance.now() + serverOffset;
+        for (const label of list.querySelectorAll('[data-start]')) {
+          label.textContent = duration(now - Number(label.dataset.start));
+        }
+      }
+      function draw(tasks, sampledAtMs) {
+        serverOffset = sampledAtMs - performance.now();
+        if (tasks) active = tasks.some((t) => t.status === 'working');
+        if (!tasks) return tick();
+        const key = revision || JSON.stringify(tasks);
+        if (previous === key) return tick();
+        previous = key;
+        const rows = tasks.map((t) => {
+          const row = document.createElement('li'),
+            icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg'),
+            name = document.createElement('div'),
+            time = document.createElement('small');
+          const state = t.result?.isError ? 'failed' : t.status;
+          const path = document.createElementNS(icon.namespaceURI, 'path');
+          path.setAttribute(
+            'd',
+            {
+              working: 'M12 2a10 10 0 1 0 10 10h-3a7 7 0 1 1-7-7z',
+              completed: 'M9 16 4 11l-2 2 7 7L22 7l-2-2z',
+              cancelled:
+                'M12 2a10 10 0 1 0 0 20 10 10 0 1 0 0-20zm0 2a8 8 0 0 1 4.9 1.7L5.7 16.9A8 8 0 0 1 12 4zm0 16a8 8 0 0 1-4.9-1.7L18.3 7.1A8 8 0 0 1 12 20z',
+              failed: 'M6 4 4 6l6 6-6 6 2 2 6-6 6 6 2-2-6-6 6-6-2-2-6 6z',
+            }[state],
+          );
+          icon.setAttribute('class', state);
+          icon.setAttribute('viewBox', '0 0 24 24');
+          icon.setAttribute('width', '18');
+          icon.setAttribute('height', '18');
+          icon.setAttribute('aria-hidden', 'true');
+          icon.append(path);
+          name.textContent = t.command;
+          const start = Date.parse(t.createdAt);
+          const started = document.createElement('span');
+          started.textContent = new Date(start).toLocaleTimeString([], {
+            hour: '2-digit',
+            minute: '2-digit',
+            second: '2-digit',
+          });
+          started.title = 'Started ' + new Date(start).toLocaleString();
+          const elapsed = document.createElement('span');
+          if (state === 'working') elapsed.dataset.start = start;
+          elapsed.textContent = duration((state === 'working' ? sampledAtMs : Date.parse(t.lastUpdatedAt)) - start);
+          time.append(t.statusMessage, ' · ', started, ' · ', elapsed);
+          name.append(time);
+          row.append(icon, name);
+          if (enabled && t.status === 'working' && !t.cancelRequested) {
+            const button = document.createElement('button');
+            button.textContent = 'Cancel';
+            button.setAttribute('aria-label', 'Cancel ' + t.command);
+            button.onclick = () => call({ action: 'cancel', taskId: t.taskId });
+            row.append(button);
+          }
+          return row;
+        });
+        if (!rows.length) {
+          const empty = document.createElement('li');
+          empty.className = 'empty';
+          empty.textContent = 'No commands in the last hour.';
+          rows.push(empty);
+        }
+        list.replaceChildren(...rows);
+      }
+      function report(request, message) {
+        if (approval || (request?.background && note.textContent && note.textContent !== pollError)) return;
+        pollError = request?.background ? message : '';
+        note.textContent = message;
+      }
+      function show(result, request, error) {
+        let data = result?.structuredContent;
+        const text = result?.content?.find((c) => c.type === 'text')?.text;
+        if (!data && text)
+          try {
+            data = JSON.parse(text);
+          } catch {}
+        if (error || result?.isError || !Array.isArray(data?.tasks)) {
+          const message = error?.message || text || 'Unable to load tasks. Refresh to try again.';
+          // Retrying an unsupported method or invalid list request cannot recover it.
+          if (request?.action === 'list' && [-32601, -32602].includes(error?.code)) {
+            enabled = false;
+          } else if (
+            request?.action === 'start' &&
+            !request.allowWrite &&
+            message.includes('requires allowWrite=true')
+          ) {
+            approval = input.value;
+            run.lastElementChild.textContent = run.title = run.ariaLabel = 'Confirm';
+            run.classList.add('confirm');
+            note.textContent = 'This command can change the project. Confirm to run it once.';
+          } else report(request, message);
+        } else {
+          if (!request && data.sampledAtMs < sampled) return;
+          sampled = data.sampledAtMs;
+          if (!approval && (note.textContent === pollError || (request?.action === 'list' && !request.background)))
+            note.textContent = '';
+          pollError = '';
+          if (request?.action === 'start') {
+            input.value = '';
+            reset();
+          }
+          revision = data.revision;
+          draw(data.unchanged ? null : data.tasks, data.sampledAtMs);
+        }
+        if (!enabled) note.textContent = 'This host shows a snapshot. Ask your agent to refresh it.';
+        controls();
+        schedule();
+      }
+      document.onvisibilitychange = () => {
+        if (!document.hidden) refreshDue = true;
+        schedule();
+      };
+      const size = new ResizeObserver(() =>
+        send({ method: 'ui/notifications/size-changed', params: { height: document.body.offsetHeight } }),
+      );
+      function receive({ source, data }) {
+        if (source !== parent || data?.jsonrpc !== '2.0') return;
+        const { method, id, result, error, params } = data;
+        if (method === 'ui/resource-teardown') {
+          disposed = true;
+          clearTimeout(poll);
+          clearInterval(clock);
+          clearTimeout(timeout);
+          fieldSize.disconnect();
+          size.disconnect();
+          pending = null;
+          enabled = false;
+          document.onvisibilitychange = null;
+          window.removeEventListener('message', receive);
+          controls();
+          send({ id, result: {} });
+        } else if (!method && id === 0) {
+          enabled = !!result?.hostCapabilities?.serverTools;
+          theme(result?.hostContext?.theme);
+          controls();
+          note.textContent = error ? 'Unable to connect to the host.' : '';
+          size.observe(document.body);
+          send({ method: 'ui/notifications/initialized', params: {} });
+          schedule();
+        } else if (method === 'ui/notifications/host-context-changed') theme(params.theme);
+        else if (method === 'ui/notifications/tool-result' && (!pending || !previous)) show(params);
+        else if (!method && pending && id === pending.id) {
+          clearTimeout(timeout);
+          const request = pending;
+          pending = null;
+          show(result, request, error);
+        }
+      }
+      window.addEventListener('message', receive);
+      send({
+        id: 0,
+        method: 'ui/initialize',
+        params: {
+          protocolVersion: '2026-01-26',
+          appInfo: { name: 'Kirby Command Tasks', version: '1.0.0' },
+          appCapabilities: { availableDisplayModes: ['inline'] },
+        },
+      });
+    </script>
+  </body>
+</html>

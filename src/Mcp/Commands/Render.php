@@ -25,7 +25,7 @@ final class Render extends RuntimeCommand
             'description' => 'Renders a Kirby page (structured output for MCP)',
             'args' => [
                 'id' => [
-                    'description' => 'Page id (e.g. blog/post). If omitted, renders the home page.',
+                    'description' => 'Page ID, UUID or site URL, optionally with #anchor. If omitted, renders the home page.',
                 ],
                 'language' => [
                     'longPrefix' => 'language',
@@ -57,7 +57,7 @@ final class Render extends RuntimeCommand
             return;
         }
 
-        $id = $cli->arg('id');
+        [$id, $fragment] = array_pad(explode('#', trim((string)$cli->arg('id')), 2), 2, '');
         $type = $cli->arg('type') ?: 'html';
 
         $max = $cli->arg('max');
@@ -69,16 +69,6 @@ final class Render extends RuntimeCommand
         $noCache = $cli->arg('noCache') === true;
 
         try {
-            if (is_string($id) && $id !== '') {
-                $page = PageResolver::resolve($kirby, $id);
-            } else {
-                $page = $kirby->site()->homePage();
-            }
-
-            if ($page === null) {
-                throw new \RuntimeException('Page not found');
-            }
-
             $requested = $cli->arg('language');
             $language = $kirby->languageCode();
             if (is_string($requested) && $requested !== '') {
@@ -86,6 +76,23 @@ final class Render extends RuntimeCommand
                     throw new \InvalidArgumentException('Unknown render language: ' . $requested);
                 }
                 $language = $requested;
+            }
+
+            // A pasted URL identifies a local page. Never fetch it or use it as the preview origin.
+            $id = explode('?', $id, 2)[0];
+            if (preg_match('~^https?://~i', $id)) {
+                $path = parse_url($id, PHP_URL_PATH) ?? '/';
+                $base = rtrim((string)parse_url($kirby->site()->url($language), PHP_URL_PATH), '/');
+                if (!is_string($path) || !str_starts_with($path . '/', $base . '/')) {
+                    throw new \RuntimeException('Page not found');
+                }
+                $id = rawurldecode(substr($path, strlen($base)));
+                $kirby->setCurrentLanguage($language);
+            }
+            $id = trim($id, '/');
+            $page = $id === '' ? $kirby->site()->homePage() : PageResolver::resolve($kirby, $id);
+            if ($page === null) {
+                throw new \RuntimeException('Page not found');
             }
             $kirby->site()->visit($page, $language);
             $panelPreviewUrl = $kirby->impersonate(
@@ -98,7 +105,7 @@ final class Render extends RuntimeCommand
 
             $truncated = false;
             if ($maxChars > 0 && strlen($html) > $maxChars) {
-                $html = substr($html, 0, $maxChars);
+                $html = mb_strcut($html, 0, $maxChars, 'UTF-8');
                 $truncated = true;
             }
 
@@ -108,7 +115,7 @@ final class Render extends RuntimeCommand
                     'id' => $page->id(),
                     'uuid' => NativeContent::storedUuid($page),
                     'template' => $page->template()->name(),
-                    'url' => $page->url(),
+                    'url' => $page->url() . ($fragment === '' ? '' : '#' . $fragment),
                     'panelPreviewUrl' => $panelPreviewUrl,
                 ],
                 'language' => $language,
